@@ -1,6 +1,7 @@
 package com.foldmail.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import com.foldmail.designsystem.softGlow
 import com.foldmail.designsystem.softRaised
 import androidx.compose.ui.graphics.compositeOver
