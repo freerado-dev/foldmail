@@ -31,6 +31,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -288,7 +290,7 @@ private fun MessageRow(
                         style = MaterialTheme.typography.labelSmall, color = inkSub,
                     )
                     androidx.compose.material3.Icon(
-                        if (starred) androidx.compose.material.icons.Icons.Filled.Star else androidx.compose.material.icons.Icons.Outlined.StarBorder,
+                        if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder,
                         contentDescription = "Obľúbené",
                         tint = if (starred) Color(0xFFFFB300) else inkSub,
                         modifier = Modifier.padding(start = 6.dp).size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onStar),
