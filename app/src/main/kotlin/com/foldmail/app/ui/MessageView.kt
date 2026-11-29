@@ -156,13 +156,17 @@ fun HtmlView(html: String?, plain: String, modifier: Modifier = Modifier, inline
                 settings.displayZoomControls = false
                 settings.allowFileAccess = false
                 setBackgroundColor(android.graphics.Color.WHITE)
+                if (!inline) alpha = 0f // hidden until the page is rendered, so the white WebView never flashes
                 if (onBottom != null) {
                     fun check(v: WebView) { onBottom(v.contentHeight * v.scale <= v.height + v.scrollY + 24f) }
                     setOnScrollChangeListener { v, _, _, _, _ -> check(v as WebView) }
                     setOnTouchListener { v, _ -> v.post { check(v as WebView) }; false }
                 }
                 webViewClient = object : WebViewClient() {
-                    override fun onPageFinished(view: WebView, url: String?) { onBottom?.invoke(view.contentHeight * view.scale <= view.height + view.scrollY + 24f) }
+                    override fun onPageFinished(view: WebView, url: String?) {
+                        if (!inline && view.alpha < 1f) view.postDelayed({ view.animate().alpha(1f).setDuration(140).start() }, 60)
+                        onBottom?.invoke(view.contentHeight * view.scale <= view.height + view.scrollY + 24f)
+                    }
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
                         if (!com.foldmail.app.data.AppSettings.get(ctx).remoteImages.value && request.url.scheme.let { it == "http" || it == "https" }) {
                             return android.webkit.WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
@@ -196,8 +200,10 @@ fun MessageViewPane(
     resolveHtml: suspend (Long) -> String?,
     modifier: Modifier = Modifier,
 ) {
+    var loaded by remember(message.localId) { mutableStateOf(false) }
     val html by androidx.compose.runtime.produceState<String?>(null, message.localId) {
         value = try { resolveHtml(message.localId) } catch (_: Exception) { null }
+        loaded = true
     }
     Column(modifier.background(MaterialTheme.colorScheme.background).safeTop()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -228,8 +234,18 @@ fun MessageViewPane(
         val files = ui.attachments[message.localId].orEmpty()
         var atBottom by remember(message.localId) { mutableStateOf(false) }
         val panelDp = if (files.isEmpty()) 0 else minOf(230, 24 + 104 * ((files.size + 2) / 3))
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            HtmlView(html, ui.bodies[message.localId].orEmpty(), Modifier.fillMaxSize(), bottomPadDp = panelDp, onBottom = { atBottom = it })
+        val soft = com.foldmail.designsystem.LocalSoft.current
+        Box(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+            if (loaded) HtmlView(html, ui.bodies[message.localId].orEmpty(), Modifier.fillMaxSize(), bottomPadDp = panelDp, onBottom = { atBottom = it })
+            if (soft) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                // Inset ("sunk in") shadow around the body: dark from top-left, light from bottom-right.
+                val d = 16.dp.toPx(); val dark = Color(0x40000000); val none = Color.Transparent
+                val light = Color(0x33FFFFFF)
+                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(dark, none), 0f, d), size = androidx.compose.ui.geometry.Size(size.width, d))
+                drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(dark, none), 0f, d), size = androidx.compose.ui.geometry.Size(d, size.height))
+                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(none, light), size.height - d, size.height), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - d), size = androidx.compose.ui.geometry.Size(size.width, d))
+                drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(none, light), size.width - d, size.width), topLeft = androidx.compose.ui.geometry.Offset(size.width - d, 0f), size = androidx.compose.ui.geometry.Size(d, size.height))
+            }
             if (files.isNotEmpty() && atBottom) {
                 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
                 androidx.compose.foundation.layout.FlowRow(
