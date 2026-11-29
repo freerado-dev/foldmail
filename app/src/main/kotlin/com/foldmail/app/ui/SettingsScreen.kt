@@ -88,6 +88,8 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, accounts: 
             Header("Vzhľad")
             ChoiceRow("Svetlá téma", selected = !dark) { settings.setDark(false) }
             ChoiceRow("Tmavá téma", selected = dark) { settings.setDark(true) }
+            val soft by settings.soft.collectAsState()
+            SwitchRow("Mäkký 3D štýl", "Vypuklé prvky s jemnými tieňmi, chladné sivé plochy a modré bubliny s žiarou.", soft) { settings.setSoft(it) }
 
             HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.surfaceVariant)
             Header("Fotky účtov")

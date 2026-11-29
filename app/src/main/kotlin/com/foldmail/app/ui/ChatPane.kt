@@ -1,6 +1,8 @@
 package com.foldmail.app.ui
 
 import androidx.compose.foundation.background
+import com.foldmail.designsystem.softGlow
+import com.foldmail.designsystem.softRaised
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
@@ -246,15 +248,24 @@ private fun MessageRow(
             Spacer(Modifier.width(6.dp))
         }
         // One box per email: subject and time, a 4-line preview, a strip of attachment thumbnails. Tap = full email.
+        val soft = com.foldmail.designsystem.LocalSoft.current
+        val blue = soft && outgoing && !selected
+        val bubbleColor = when {
+            selected -> MaterialTheme.colorScheme.primaryContainer
+            blue -> Color.Transparent
+            outgoing -> MaterialTheme.colorScheme.primary.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.background)
+            else -> MaterialTheme.colorScheme.surfaceVariant
+        }
+        val ink = if (blue) Color.White else MaterialTheme.colorScheme.onSurface
+        val inkSub = if (blue) Color(0xCCFFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
         Surface(
-            color = when {
-                selected -> MaterialTheme.colorScheme.primaryContainer
-                outgoing -> MaterialTheme.colorScheme.primary.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.background)
-                else -> MaterialTheme.colorScheme.surfaceVariant
-            },
-            contentColor = MaterialTheme.colorScheme.onSurface,
+            color = bubbleColor,
+            contentColor = ink,
             shape = shape,
-            modifier = Modifier.weight(1f, fill = false).clip(shape)
+            modifier = Modifier.weight(1f, fill = false)
+                .then(if (blue) Modifier.softGlow(Color(0xFF1677E8), 14.dp) else Modifier.softRaised(14.dp, MaterialTheme.colorScheme.surfaceVariant))
+                .clip(shape)
+                .then(if (blue) Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF2E8FFF), Color(0xFF0B63D6)))) else Modifier)
                 .combinedClickable(onClick = onOpenFull, onLongClick = onClick),
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -267,7 +278,7 @@ private fun MessageRow(
                     Text(
                         formatChatStamp(m.sentAtMillis).substringAfterLast(", "),
                         Modifier.padding(start = 8.dp),
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall, color = inkSub,
                     )
                 }
                 if (preview.isNotEmpty()) {
@@ -333,7 +344,10 @@ private fun ReplyBar(key: String, title: String, replySubject: String, onSend: (
             AttachMenuButton(actions)
             Box(
                 Modifier.weight(1f).padding(horizontal = 2.dp).heightIn(min = 38.dp)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(19.dp))
+                    .then(
+                        if (com.foldmail.designsystem.LocalSoft.current) Modifier.softRaised(19.dp, MaterialTheme.colorScheme.background, 3.dp)
+                        else Modifier.border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(19.dp)),
+                    )
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {

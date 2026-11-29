@@ -1,6 +1,8 @@
 package com.foldmail.app.ui
 
 import androidx.compose.foundation.background
+import com.foldmail.designsystem.softGlow
+import com.foldmail.designsystem.softRaised
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -273,9 +275,14 @@ internal fun ConversationRow(
             )
         },
     ) {
+        val soft = com.foldmail.designsystem.LocalSoft.current
+        val rowShape = RoundedCornerShape(if (soft) 18.dp else 0.dp)
         Row(
             Modifier
                 .fillMaxWidth()
+                .then(if (soft) Modifier.padding(horizontal = 6.dp, vertical = 2.dp) else Modifier)
+                .then(if (soft && selected) Modifier.softRaised(18.dp, MaterialTheme.colorScheme.surfaceVariant, 4.dp) else Modifier)
+                .clip(rowShape)
                 .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background)
                 .combinedClickable(onClick = { if (revealed) onRevealedChange(false) else onOpen(c.key) }, onLongClick = onMore)
                 .padding(horizontal = 12.dp, vertical = 9.dp),
@@ -300,8 +307,9 @@ internal fun ConversationRow(
                 Text(preview, maxLines = 1, overflow = TextOverflow.Ellipsis, style = previewStyle, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
             }
             if (unread) {
+                val badge = if (soft) com.foldmail.designsystem.SoftRed else MaterialTheme.colorScheme.primary
                 Box(
-                    Modifier.padding(top = 2.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                    Modifier.padding(top = 2.dp).softGlow(badge, 10.dp, 3.dp).clip(CircleShape).background(badge)
                         .padding(horizontal = 6.dp, vertical = 1.dp),
                 ) { Text(c.unreadCount.toString(), color = MaterialTheme.colorScheme.onPrimary, fontSize = 10.sp, lineHeight = 12.sp) }
             }

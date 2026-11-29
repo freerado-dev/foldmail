@@ -48,12 +48,13 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val dark by settings.dark.collectAsState()
+            val soft by settings.soft.collectAsState()
             DisposableEffect(dark) {
                 val bar = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = bar, navigationBarStyle = bar)
                 onDispose { }
             }
-            FoldMailTheme(darkTheme = dark) {
+            FoldMailTheme(darkTheme = dark, soft = soft) {
                 FoldMailApp()
             }
         }

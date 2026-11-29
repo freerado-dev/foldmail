@@ -1,6 +1,7 @@
 package com.foldmail.app.ui
 
 import androidx.compose.foundation.background
+import com.foldmail.designsystem.softRaised
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -39,7 +40,7 @@ fun Avatar(title: String, size: Dp = 32.dp, modifier: Modifier = Modifier, isGro
     }
     val color = AvatarColors[(title.hashCode() and Int.MAX_VALUE) % AvatarColors.size]
     Box(
-        modifier.size(size).clip(CircleShape).background(color),
+        modifier.size(size).softRaised(size / 2, color, 2.dp).clip(CircleShape).background(color),
         contentAlignment = Alignment.Center,
     ) {
         val img = photo

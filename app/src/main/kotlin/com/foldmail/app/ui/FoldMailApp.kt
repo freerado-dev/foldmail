@@ -9,6 +9,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import com.foldmail.app.data.GoogleAuth
 import androidx.compose.foundation.background
+import com.foldmail.designsystem.softGlow
+import com.foldmail.designsystem.softRaised
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -430,14 +432,19 @@ fun FoldMailApp(vm: MailViewModel = viewModel()) {
 /** Slim Spike-like bar, icons only: Chats · Calendar · [New email, accent] · Groups · Contacts. */
 @Composable
 private fun CompactBottomBar(tab: MainTab, onTab: (MainTab) -> Unit, onCompose: () -> Unit) {
+    val soft = com.foldmail.designsystem.LocalSoft.current
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-        Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!soft) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+        Row(
+            Modifier.fillMaxWidth().then(if (soft) Modifier.padding(horizontal = 12.dp, vertical = 5.dp) else Modifier).height(46.dp)
+                .then(if (soft) Modifier.softRaised(23.dp, MaterialTheme.colorScheme.background, 4.dp) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             BarItem(MainTab.Chats, tab, onTab)
             BarItem(MainTab.Calendar, tab, onTab)
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Box(
-                    Modifier.size(width = 52.dp, height = 34.dp).clip(RoundedCornerShape(17.dp))
+                    Modifier.size(width = 52.dp, height = 34.dp).softGlow(MaterialTheme.colorScheme.primary, 17.dp, 3.dp).clip(RoundedCornerShape(17.dp))
                         .background(MaterialTheme.colorScheme.primary).clickable(onClick = onCompose),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Filled.Edit, contentDescription = "Nový email", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(19.dp)) }

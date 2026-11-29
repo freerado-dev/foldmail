@@ -45,6 +45,24 @@ private val Dark = darkColorScheme(
     outline = Color(0xFF48484A),
 )
 
+/** "Soft 3D" palettes sampled from the reference: cool grey surfaces, one vivid blue. */
+private val SoftLight = lightColorScheme(
+    primary = Color(0xFF1677E8), onPrimary = Color.White,
+    primaryContainer = Color(0xFFD3E5FB), onPrimaryContainer = Color(0xFF0B2F66),
+    background = Color(0xFFE9ECF3), surface = Color(0xFFE9ECF3),
+    surfaceVariant = Color(0xFFDFE3EB), onSurface = Color(0xFF1B1D23), onSurfaceVariant = Color(0xFF5D6470),
+    outline = Color(0xFFC3C8D4), surfaceContainer = Color(0xFFE9ECF3),
+)
+
+private val SoftDark = darkColorScheme(
+    primary = Color(0xFF3D8BFF), onPrimary = Color.White,
+    primaryContainer = Color(0xFF1B3F72), onPrimaryContainer = Color(0xFFE6F0FF),
+    background = Color(0xFF21252E), onBackground = Color(0xFFEEF0F5),
+    surface = Color(0xFF21252E), onSurface = Color(0xFFEEF0F5),
+    surfaceVariant = Color(0xFF2B303B), onSurfaceVariant = Color(0xFFA9B0BE),
+    surfaceContainer = Color(0xFF262B35), outline = Color(0xFF444B5A),
+)
+
 private val FoldShapes = Shapes(
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(18.dp),
@@ -70,8 +88,9 @@ private val FoldTypography = Typography().let { t ->
 }
 
 @Composable
-fun FoldMailTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
-    val scheme = if (darkTheme) Dark else Light
+fun FoldMailTheme(darkTheme: Boolean = false, soft: Boolean = false, content: @Composable () -> Unit) {
+    val scheme = if (soft) (if (darkTheme) SoftDark else SoftLight) else if (darkTheme) Dark else Light
+    androidx.compose.runtime.CompositionLocalProvider(LocalSoft provides soft) {
     MaterialTheme(
         colorScheme = scheme,
         shapes = FoldShapes,
@@ -82,5 +101,6 @@ fun FoldMailTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
             androidx.compose.material3.LocalContentColor provides scheme.onBackground,
             content = content,
         )
+    }
     }
 }

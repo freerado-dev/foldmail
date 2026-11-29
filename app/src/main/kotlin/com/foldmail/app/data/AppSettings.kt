@@ -42,6 +42,9 @@ class AppSettings private constructor(context: Context) {
     val senderPhotos = MutableStateFlow(prefs.getBoolean("senderPhotos", true))
     fun setSenderPhotos(v: Boolean) { prefs.edit().putBoolean("senderPhotos", v).apply(); senderPhotos.value = v }
 
+    val soft = MutableStateFlow(prefs.getBoolean("soft", false))
+    fun setSoft(v: Boolean) { prefs.edit().putBoolean("soft", v).apply(); soft.value = v }
+
     fun setDark(v: Boolean) { prefs.edit().putBoolean("dark", v).apply(); dark.value = v }
     fun setNotifications(v: Boolean) { prefs.edit().putBoolean("notifications", v).apply(); notifications.value = v }
     fun setSound(key: String) { prefs.edit().putString("sound", key).apply(); sound.value = key }
