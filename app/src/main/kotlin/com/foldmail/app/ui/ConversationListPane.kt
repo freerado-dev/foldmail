@@ -136,7 +136,13 @@ fun ConversationListPane(
     }
     val subtitle = account?.email ?: "Účtov: ${ui.accountCount}"
 
+    val softHdr = com.foldmail.designsystem.LocalSoft.current
     if (search.open) SearchPane(ui, search, actions, onOpen, modifier) else Column(modifier.safeTop()) {
+        Column(
+            if (softHdr) Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
+                .softRaised(22.dp, MaterialTheme.colorScheme.background, 4.dp).padding(horizontal = 4.dp, vertical = 2.dp)
+            else Modifier,
+        ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(30.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable(onClick = onOpenDrawer),
@@ -170,7 +176,8 @@ fun ConversationListPane(
                 }
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+        }
+        if (!softHdr) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
         if (ui.syncing) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
         ui.syncProgress?.let {
             Text(it, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

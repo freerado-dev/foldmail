@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.foldmail.designsystem.softRaised
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,9 +112,13 @@ fun Modifier.safeTop(minimum: Int = 14, cutout: Boolean = true): Modifier = comp
 /** Samsung-style action row: Reply, Reply all, Forward, Delete and (in the chat) Full. */
 @Composable
 fun MessageActionBar(onAction: (MessageAction) -> Unit, modifier: Modifier = Modifier, showFullEntry: Boolean = true) {
-    Column(modifier.fillMaxWidth()) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp)) {
+    val soft = com.foldmail.designsystem.LocalSoft.current
+    Column(modifier.fillMaxWidth().then(if (soft) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)) {
+        if (!soft) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+        Row(
+            Modifier.fillMaxWidth()
+                .then(if (soft) Modifier.padding(horizontal = 12.dp, vertical = 5.dp).softRaised(26.dp, MaterialTheme.colorScheme.background, 4.dp).padding(vertical = 2.dp) else Modifier.padding(horizontal = 2.dp, vertical = 2.dp)),
+        ) {
             ActionItem(Icons.AutoMirrored.Filled.Reply, "Odpovedať", Modifier.weight(1f)) { onAction(MessageAction.Reply) }
             ActionItem(Icons.AutoMirrored.Filled.ReplyAll, "Odpov. všetkým", Modifier.weight(1.3f)) { onAction(MessageAction.ReplyAll) }
             ActionItem(Icons.AutoMirrored.Filled.Forward, "Preposlať", Modifier.weight(1f)) { onAction(MessageAction.Forward) }
