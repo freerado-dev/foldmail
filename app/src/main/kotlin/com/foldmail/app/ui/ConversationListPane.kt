@@ -280,10 +280,12 @@ internal fun ConversationRow(
         Row(
             Modifier
                 .fillMaxWidth()
+                // Opaque full-width base first, so the swipe actions behind the row never show through the soft margins.
+                .background(MaterialTheme.colorScheme.background)
                 .then(if (soft) Modifier.padding(horizontal = 6.dp, vertical = 2.dp) else Modifier)
                 .then(if (soft && selected) Modifier.softRaised(18.dp, MaterialTheme.colorScheme.surfaceVariant, 4.dp) else Modifier)
                 .clip(rowShape)
-                .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background)
+                .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
                 .combinedClickable(onClick = { if (revealed) onRevealedChange(false) else onOpen(c.key) }, onLongClick = onMore)
                 .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.Top,
