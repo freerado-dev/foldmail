@@ -100,6 +100,8 @@ fun SearchPane(ui: MailUiState, state: SearchState, actions: RowActions, onOpen:
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (state.query.isEmpty()) try { focus.requestFocus() } catch (_: Exception) {} }
     var result by remember { mutableStateOf(SearchResult(emptyList(), emptyList())) }
+    var revealedKey by remember { mutableStateOf<String?>(null) }
+    var moreFor by remember { mutableStateOf<PersonConversation?>(null) }
     LaunchedEffect(state.query, state.scope, state.time, state.onlyAttachments, ui.conversations, ui.attachments) {
         delay(150)
         result = withContext(Dispatchers.Default) { runSearch(ui, state) }
@@ -157,8 +159,9 @@ fun SearchPane(ui: MailUiState, state: SearchState, actions: RowActions, onOpen:
                 }
             }
             items(result.conversations, key = { "c-" + it.key }) { c ->
-                ConversationRow(c, ui, false, false, {}, onOpen, actions, {}) {}
+                ConversationRow(c, ui, false, revealedKey == c.key, { revealedKey = if (it) c.key else null }, onOpen, actions, {}) { moreFor = c }
             }
         }
     }
+    moreFor?.let { c -> MoreMenuDialog(c, ui, actions, onDismiss = { moreFor = null; revealedKey = null }) }
 }

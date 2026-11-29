@@ -340,6 +340,7 @@ fun FoldMailApp(vm: MailViewModel = viewModel()) {
                     onBack = if (expanded) null else ({ openKey = null }),
                     onOpened = { vm.markRead(open) },
                     onAction = ::onMessageAction,
+                    onToggleStar = vm::toggleMessageStar,
                     onReply = { text, files, newSubject ->
                         if (newSubject == null) {
                             val subject = open.last.subject.let { if (it.startsWith("Re:", true)) it else "Re: $it" }

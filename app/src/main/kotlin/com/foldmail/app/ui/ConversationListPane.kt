@@ -107,7 +107,7 @@ fun ConversationListPane(
             .filter {
                 when (view) {
                     ListView.Notes -> it.isSelfNote(ui.selfAddress)
-                    ListView.Starred -> it.key in ui.starred
+                    ListView.Starred -> it.key in ui.starred || it.messages.any { m -> m.localId in ui.flags.starredMsgs }
                     else -> true
                 }
             }

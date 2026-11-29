@@ -37,6 +37,8 @@ data class Flags(
     val snoozed: Map<String, Long> = emptyMap(),
     /** Messages in the trash (still on the server until deleted from the trash). */
     val trashed: Set<Long> = emptySet(),
+    /** Single messages marked with a star (independent of the whole chat). */
+    val starredMsgs: Set<Long> = emptySet(),
 )
 
 /** Immutable snapshot the UI renders. */
@@ -80,6 +82,7 @@ class MailViewModel(app: Application) : AndroidViewModel(app) {
     private val flags = MutableStateFlow(
         Flags(
             trashed = prefs.getStringSet("trashed", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
+            starredMsgs = prefs.getStringSet("starredMsgs", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
             archived = prefs.getStringSet("archived", emptySet()).orEmpty().mapNotNull {
                 val i = it.lastIndexOf('|'); if (i < 0) null else it.substring(0, i) to (it.substring(i + 1).toLongOrNull() ?: return@mapNotNull null)
             }.toMap(),
@@ -97,6 +100,7 @@ class MailViewModel(app: Application) : AndroidViewModel(app) {
             flags.collect { f ->
                 prefs.edit()
                     .putStringSet("trashed", f.trashed.mapTo(HashSet()) { it.toString() })
+                    .putStringSet("starredMsgs", f.starredMsgs.mapTo(HashSet()) { it.toString() })
                     .putStringSet("archived", f.archived.entries.mapTo(HashSet()) { "${it.key}|${it.value}" })
                     .apply()
             }
@@ -224,6 +228,12 @@ class MailViewModel(app: Application) : AndroidViewModel(app) {
         flags.update { it.copy(starred = it.starred.toggle(key)) }
         state.value.conversations.firstOrNull { it.key == key }?.messages?.lastOrNull()
             ?.let { repo.setStarred(listOf(it.localId), nowStarred) }
+    }
+
+    fun toggleMessageStar(localId: Long) {
+        val now = localId !in flags.value.starredMsgs
+        flags.update { it.copy(starredMsgs = if (now) it.starredMsgs + localId else it.starredMsgs - localId) }
+        repo.setStarred(listOf(localId), now)
     }
 
     suspend fun fetchAttachment(localId: Long, a: Attachment): Attachment? = repo.fetchAttachment(localId, a)

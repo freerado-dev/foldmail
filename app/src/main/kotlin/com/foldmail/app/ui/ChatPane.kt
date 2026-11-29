@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import com.foldmail.designsystem.softGlow
 import com.foldmail.designsystem.softRaised
+import com.foldmail.designsystem.softInset
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
@@ -81,6 +82,7 @@ fun ChatPane(
     onReply: (String, List<Attachment>, String?) -> Unit,
     onAction: (MessageAction, EmailMessage) -> Unit,
     modifier: Modifier = Modifier,
+    onToggleStar: (Long) -> Unit = {},
 ) {
     var selectedId by rememberSaveable(conversation.key) { mutableStateOf<Long?>(null) }
     val title = conversation.title(ui.names, ui.selfAddress)
@@ -205,6 +207,8 @@ fun ChatPane(
                         senderName = nameOf(normalizeAddress(m.from), ui.names),
                         selfInitial = ui.selfAddress.take(1).uppercase().ifEmpty { "J" },
                         onOpenFull = { onAction(MessageAction.ShowFull, m) },
+                        starred = m.localId in ui.flags.starredMsgs,
+                        onStar = { onToggleStar(m.localId) },
                         selected = selectedId == m.localId,
                         onClick = { selectedId = if (selectedId == m.localId) null else m.localId },
                     )
@@ -233,6 +237,8 @@ private fun MessageRow(
     senderName: String,
     selfInitial: String,
     onOpenFull: () -> Unit,
+    starred: Boolean,
+    onStar: () -> Unit,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -280,6 +286,12 @@ private fun MessageRow(
                         formatChatStamp(m.sentAtMillis).substringAfterLast(", "),
                         Modifier.padding(start = 8.dp),
                         style = MaterialTheme.typography.labelSmall, color = inkSub,
+                    )
+                    androidx.compose.material3.Icon(
+                        if (starred) androidx.compose.material.icons.Icons.Filled.Star else androidx.compose.material.icons.Icons.Outlined.StarBorder,
+                        contentDescription = "Obľúbené",
+                        tint = if (starred) Color(0xFFFFB300) else inkSub,
+                        modifier = Modifier.padding(start = 6.dp).size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onStar),
                     )
                 }
                 if (preview.isNotEmpty()) {
@@ -346,7 +358,7 @@ private fun ReplyBar(key: String, title: String, replySubject: String, onSend: (
             Box(
                 Modifier.weight(1f).padding(horizontal = 2.dp).heightIn(min = 38.dp)
                     .then(
-                        if (com.foldmail.designsystem.LocalSoft.current) Modifier.softRaised(19.dp, MaterialTheme.colorScheme.background, 3.dp)
+                        if (com.foldmail.designsystem.LocalSoft.current) Modifier.softInset(19.dp)
                         else Modifier.border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(19.dp)),
                     )
                     .padding(horizontal = 14.dp, vertical = 8.dp),
