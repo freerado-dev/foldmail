@@ -27,11 +27,16 @@ object GmailApi {
             } catch (e: ApiException) {
                 val limited = e.code == 429 || e.code >= 500 ||
                     (e.code == 403 && Regex("rate|quota", RegexOption.IGNORE_CASE).containsMatchIn(e.message.orEmpty()))
-                if (!limited || ++attempt >= 6) throw e
-                Thread.sleep(1000L * attempt * attempt)
+                if (!limited || ++attempt >= 8) {
+                    if (e.code == 429) throw ApiException(429, "Gmail dočasne obmedzil počet požiadaviek (429). Skúsim to znova o chvíľu, potiahnite zoznam nadol.")
+                    throw e
+                }
+                Thread.sleep(maxOf(retryAfterMs, minOf(60_000L, 1500L * attempt * attempt)))
             }
         }
     }
+
+    @Volatile private var retryAfterMs = 0L
 
     private fun requestOnce(method: String, url: String, token: String, body: String?): String {
         val c = URL(url).openConnection() as HttpURLConnection
@@ -48,7 +53,10 @@ object GmailApi {
             }
             val code = c.responseCode
             val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw ApiException(code, "Gmail API $code: ${text.take(300)}")
+            if (code !in 200..299) {
+                retryAfterMs = (c.getHeaderField("Retry-After")?.trim()?.toLongOrNull() ?: 0L).coerceIn(0L, 60L) * 1000L
+                throw ApiException(code, "Gmail API $code: ${text.take(300)}")
+            }
             return text
         } finally {
             c.disconnect()
