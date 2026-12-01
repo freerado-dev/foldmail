@@ -1,0 +1,51 @@
+name: Build Mac DMG
+on:
+  push:
+    paths:
+      - 'mac/**'
+      - 'core-domain/**'
+      - '.github/workflows/mac.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-14   # Apple silicon (M1/M2/M3), arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Package DMG
+        working-directory: mac
+        run: |
+          chmod +x gradlew
+          ./gradlew packageDmg --stacktrace
+      - name: Find DMG
+        run: |
+          ls -R mac/build/compose/binaries | head -40
+          cp mac/build/compose/binaries/main/dmg/*.dmg FoldMail-mac.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foldmail-mac-dmg
+          path: FoldMail-mac.dmg
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[] | select(.tag_name=="mac-latest") | .id'); do
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/$id" || true
+          done
+          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/mac-latest" || true
+          gh release create mac-latest FoldMail-mac.dmg --title "FoldMail pre Mac (DMG)" --notes "Automatický build z commitu ${GITHUB_SHA::7}" --target "$GITHUB_SHA" --prerelease=false --latest=false --draft=false
+          for attempt in 1 2 3 4 5 6; do
+            rid=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[] | select(.tag_name=="mac-latest") | .id' | head -1 || true)
+            if [ -n "$rid" ]; then gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/$rid" -F draft=false --jq '{id,draft,tag_name}' || true; else echo "release not listed yet"; fi
+            sleep 8
+            code=$(curl -s -o /dev/null -L -w "%{http_code}" "https://github.com/${GITHUB_REPOSITORY}/releases/download/mac-latest/FoldMail-mac.dmg" || true)
+            echo "attempt $attempt: download link answers $code"
+            [ "$code" = "200" ] && break
+          done
