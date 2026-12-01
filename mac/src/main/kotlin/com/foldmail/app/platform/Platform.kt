@@ -87,13 +87,13 @@ class SharedPreferences private constructor(private val file: File) {
     inner class Editor {
         private val changes = LinkedHashMap<String, Any?>()
         private var clear = false
-        fun putString(k: String, v: String?) = apply { changes[k] = v }
-        fun putBoolean(k: String, v: Boolean) = apply { changes[k] = v }
-        fun putInt(k: String, v: Int) = apply { changes[k] = v }
-        fun putLong(k: String, v: Long) = apply { changes[k] = v }
-        fun putStringSet(k: String, v: Set<String>?) = apply { changes[k] = v?.toHashSet() }
-        fun remove(k: String) = apply { changes[k] = null }
-        fun clear() = apply { clear = true }
+        fun putString(k: String, v: String?) = also { changes[k] = v }
+        fun putBoolean(k: String, v: Boolean) = also { changes[k] = v }
+        fun putInt(k: String, v: Int) = also { changes[k] = v }
+        fun putLong(k: String, v: Long) = also { changes[k] = v }
+        fun putStringSet(k: String, v: Set<String>?) = also { changes[k] = v?.toHashSet() }
+        fun remove(k: String) = also { changes[k] = null }
+        fun clear() = also { clear = true }
         fun apply() { commit() }
         fun commit(): Boolean {
             if (clear) map.clear()

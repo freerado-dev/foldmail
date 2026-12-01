@@ -18,6 +18,3 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "FoldMailMac"
-
-include(":core-domain")
-project(":core-domain").projectDir = file("../core-domain")

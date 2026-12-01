@@ -6,7 +6,11 @@ plugins {
     id("org.jetbrains.compose") version "1.8.0"
 }
 
-kotlin { jvmToolchain(17) }
+kotlin {
+    jvmToolchain(17)
+    // The platform-independent logic (threading, quote splitting) is shared with the Android app.
+    sourceSets.main { kotlin.srcDir("../core-domain/src/main/kotlin") }
+}
 
 val fxPlatform: String = run {
     val os = System.getProperty("os.name").lowercase()
@@ -20,7 +24,6 @@ val fxPlatform: String = run {
 val fxVersion = "21.0.5"
 
 dependencies {
-    implementation(project(":core-domain"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
     implementation(compose.materialIconsExtended)
