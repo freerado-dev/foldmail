@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.MediaPlayer
-import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -24,28 +23,45 @@ object Notifier {
     private const val GROUP = "foldmail_new_mail"
 
     /**
-     * By resource name, not number: resource numbers change between app builds, and a channel keeps the
-     * address it was created with, so after an update it pointed nowhere and Android played its default sound.
+     * The channel itself is silent and FoldMail plays the chosen sound itself (see [ring]).
+     * Channel sounds proved unreliable: Android keeps a channel's sound from the moment it was created
+     * (resource numbers change between builds), and some phones (Samsung) play their default sound instead.
      */
-    private fun soundUri(context: Context, s: NotificationSound): Uri =
-        Uri.parse("android.resource://${context.packageName}/raw/${context.resources.getResourceEntryName(s.rawRes)}")
-
-    /** Android fixes a channel's sound when it is created, so every sound gets its own channel. */
-    private fun ensureChannel(context: Context, s: NotificationSound): String {
+    private fun ensureChannel(context: Context): String {
         val nm = context.getSystemService(NotificationManager::class.java)
-        // "v2": new channels with the stable sound address; the old ones (by number) are removed below.
-        val id = PREFIX + "v2_" + s.key
+        val id = PREFIX + "v3_own_sound"
         nm.notificationChannels.filter { it.id.startsWith(PREFIX) && it.id != id }.forEach { nm.deleteNotificationChannel(it.id) }
         if (nm.getNotificationChannel(id) == null) {
             val ch = NotificationChannel(id, "Nové emaily", NotificationManager.IMPORTANCE_HIGH)
-            ch.setSound(
-                soundUri(context, s),
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
-            )
+            ch.setSound(null, null)
             ch.enableVibration(true)
             nm.createNotificationChannel(ch)
         }
         return id
+    }
+
+    /** Plays the chosen sound like a notification would: not in silent/vibrate mode or Do Not Disturb. */
+    private fun ring(context: Context, s: NotificationSound) {
+        try {
+            val audio = context.getSystemService(android.media.AudioManager::class.java)
+            if (audio.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) return
+            val nm = context.getSystemService(NotificationManager::class.java)
+            if (nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL) return
+            val afd = context.resources.openRawResourceFd(s.rawRes) ?: return
+            MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                )
+                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+                setOnCompletionListener { it.release() }
+                setOnErrorListener { mp, _, _ -> mp.release(); true }
+                prepare()
+                start()
+            }
+        } catch (_: Exception) {
+        }
     }
 
     /** Announces unread incoming mail from the last three days. */
@@ -69,7 +85,7 @@ object Notifier {
         if (mails.isEmpty()) return
         val settings = AppSettings.get(context)
         if (!settings.notifications.value || !hasPermission(context)) return
-        val channel = ensureChannel(context, soundByKey(settings.sound.value))
+        val channel = ensureChannel(context)
         // Explicit intent to the running activity (singleTop + clear top) so that onNewIntent is delivered even when the app sits in the background.
         val open = android.content.Intent(context, com.foldmail.app.MainActivity::class.java)
             .setAction(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
@@ -91,6 +107,9 @@ object Notifier {
                     .build()
                 nm.notify(m.localId.hashCode(), n)
             }
+            // One sound for the whole batch, only if the notifications are actually allowed to show.
+            val chOn = context.getSystemService(NotificationManager::class.java).getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
+            if (nm.areNotificationsEnabled() && chOn) ring(context, soundByKey(settings.sound.value))
             if (mails.size > 1) {
                 val summary = NotificationCompat.Builder(context, channel)
                     .setSmallIcon(R.drawable.ic_notification)
