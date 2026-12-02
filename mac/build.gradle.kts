@@ -44,7 +44,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg)
             packageName = "FoldMail"
-            packageVersion = "1.0.0"
+            packageVersion = "1.1.0"
             description = "FoldMail – e-mail ako chat"
             includeAllModules = true
             macOS {

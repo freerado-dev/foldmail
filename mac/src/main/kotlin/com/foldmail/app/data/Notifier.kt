@@ -13,6 +13,8 @@ object Notifier {
     /** Set by the window; called when the user clicks a banner. */
     @Volatile var onOpen: (() -> Unit)? = null
     @Volatile var onQuit: (() -> Unit)? = null
+    @Volatile var onRefresh: (() -> Unit)? = null
+    @Volatile var onCompose: (() -> Unit)? = null
     private var tray: TrayIcon? = null
 
     private fun trayIcon(): TrayIcon? {
@@ -29,6 +31,9 @@ object Notifier {
             }
             val menu = java.awt.PopupMenu().apply {
                 add(java.awt.MenuItem("Otvoriť FoldMail").apply { addActionListener { onOpen?.invoke() } })
+                add(java.awt.MenuItem("Skontrolovať poštu").apply { addActionListener { onRefresh?.invoke() } })
+                add(java.awt.MenuItem("Nový email").apply { addActionListener { onCompose?.invoke() } })
+                addSeparator()
                 add(java.awt.MenuItem("Ukončiť").apply { addActionListener { onQuit?.invoke() } })
             }
             val t = TrayIcon(img, "FoldMail", menu).apply {
@@ -52,6 +57,18 @@ object Notifier {
                 NewMail(it.email.localId, name, it.email.subject, com.foldmail.app.previewOf(it.body))
             }
         notifyNew(context, news)
+    }
+
+    /** Shows the menu-bar icon right away, so the app can be reopened or quit while its window is closed. */
+    fun install() { trayIcon() }
+
+    /** Unread count on the Dock icon (the Mac counterpart of the Android home-screen widget). */
+    fun setBadge(unread: Int) {
+        try {
+            if (!java.awt.Taskbar.isTaskbarSupported()) return
+            val tb = java.awt.Taskbar.getTaskbar()
+            if (tb.isSupported(java.awt.Taskbar.Feature.ICON_BADGE_NUMBER)) tb.setIconBadge(if (unread > 0) unread.toString() else null)
+        } catch (_: Throwable) {}
     }
 
     fun hasPermission(@Suppress("UNUSED_PARAMETER") context: Context) = true

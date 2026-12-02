@@ -20,14 +20,14 @@ fun rememberAttachmentActions(onPicked: (List<Attachment>) -> Unit): AttachmentA
         AttachmentActions(
             pickFile = {
                 val files = Files.pick(multiple = true, title = "Vyberte prílohy")
-                if (files.isNotEmpty()) callback(files.map { describe(it) })
+                if (files.isNotEmpty()) callback(files.map { describeFile(it) })
             },
         )
     }
 }
 
 /** Display name, size and MIME type of a picked file. */
-private fun describe(f: File): Attachment {
+internal fun describeFile(f: File): Attachment {
     val mime = try { java.nio.file.Files.probeContentType(f.toPath()) } catch (_: Exception) { null }
         ?: when (f.extension.lowercase()) {
             "jpg", "jpeg" -> "image/jpeg"; "png" -> "image/png"; "gif" -> "image/gif"; "webp" -> "image/webp"; "heic" -> "image/heic"

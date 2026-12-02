@@ -104,11 +104,18 @@ class MailViewModel(app: Application) : AndroidViewModel(app) {
                     .apply()
             }
         }
-        // Pull new mail once a minute while the app is alive (no-op without a real account).
+        // Pull new mail once a minute while the window is open; when it is closed (app in the menu bar)
+        // follow the interval from Settings. No-op without a real account.
         viewModelScope.launch {
+            val settings = com.foldmail.app.data.AppSettings.get(getApplication())
+            var last = System.currentTimeMillis()
             while (true) {
-                delay(60_000)
-                repo.refresh()
+                delay(15_000)
+                val every = if (AppWindow.visible) 60_000L else settings.syncMinutes.value.coerceAtLeast(1) * 60_000L
+                if (System.currentTimeMillis() - last >= every) {
+                    last = System.currentTimeMillis()
+                    repo.refresh()
+                }
             }
         }
     }

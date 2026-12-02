@@ -142,6 +142,13 @@ fun FoldMailApp(vm: MailViewModel) {
                 vm.reportMessage("Otváram prehliadač na prihlásenie do Google…")
                 val (_, token) = GoogleAuth.signIn(context)
                 vm.addGoogleAccount(token)
+            } catch (e: com.foldmail.app.data.GoogleNotConfiguredException) {
+                // Nothing to sign in with yet: go straight to the Gmail section of Settings.
+                vm.reportMessage(e.message ?: "Najprv nastavte Google klienta v Nastaveniach.")
+                showSettings = true; showDrafts = false; composing = false; tab = MainTab.Chats
+                drawerState.close()
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                vm.reportMessage("Prihlásenie vypršalo (3 minúty). Skúste to znova.")
             } catch (e: Exception) {
                 vm.reportMessage("Prihlásenie zlyhalo: ${e.message ?: e.javaClass.simpleName}")
             }
@@ -172,7 +179,14 @@ fun FoldMailApp(vm: MailViewModel) {
     androidx.compose.runtime.LaunchedEffect(widgetRequest) {
         val p = widgetRequest ?: return@LaunchedEffect
         com.foldmail.app.NavSignal.pending.value = null
-        if (p == "compose") startCompose() else if (p.startsWith("chat:")) openChat(p.removePrefix("chat:"))
+        when {
+            p == "compose" -> startCompose()
+            p.startsWith("chat:") -> openChat(p.removePrefix("chat:"))
+            // From the Mac menu bar.
+            p == "settings" -> { showSettings = true; showDrafts = false; composing = false; tab = MainTab.Chats; scope.launch { drawerState.close() } }
+            p == "drafts" -> { showDrafts = true; showSettings = false; composing = false; viewingId = null; tab = MainTab.Chats; scope.launch { drawerState.close() } }
+            p == "search" -> { showSettings = false; showDrafts = false; search.open = true }
+        }
     }
     fun onMessageAction(a: MessageAction, m: EmailMessage) {
         val body = ui.bodies[m.localId].orEmpty()
@@ -273,7 +287,7 @@ fun FoldMailApp(vm: MailViewModel) {
                     onDelete = { com.foldmail.app.data.DraftStore.delete(context, it.id) },
                     onOpen = { d ->
                         composeTo = d.to; composeCc = d.cc; composeBcc = d.bcc; composeSubject = d.subject; composeBody = d.body
-                        composeReplyTo = d.replyTo; composeAccount = d.accountId; composeFiles = emptyList(); composeDraftId = d.id
+                        composeReplyTo = d.replyTo; composeAccount = d.accountId; composeFiles = d.files; composeDraftId = d.id
                         draftVersion++; composing = true; showDrafts = false
                     },
                     modifier = mod,

@@ -7,3 +7,6 @@ object NavSignal {
     /** "compose" or "chat:<key>". */
     val pending = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }
+
+/** Whether the main window is shown (closing it only hides it; the app keeps running in the menu bar). */
+object AppWindow { @Volatile var visible = true }

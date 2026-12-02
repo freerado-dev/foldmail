@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.foldmail.app.platform.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -81,7 +82,7 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, accounts: 
             HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.surfaceVariant)
             Header("Gmail (prihlásenie cez Google)")
             Text(
-                "Na pridanie Gmail účtu treba vlastný „Desktop“ OAuth klient z Google Cloud Console (Credentials → Create credentials → OAuth client ID → Desktop app). Skopíruj sem jeho Client ID a Client Secret.",
+                "Na pridanie Gmail účtu treba vlastný „Desktop“ OAuth klient z Google Cloud Console (Credentials → Create credentials → OAuth client ID → Desktop app). Najjednoduchšie: stiahni jeho JSON súbor a načítaj ho tlačidlom nižšie. Prípadne skopíruj Client ID a Client Secret ručne.",
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             var gId by remember { mutableStateOf(settings.googleClientId.value) }
@@ -94,6 +95,29 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, accounts: 
                 gSecret, { gSecret = it; settings.setGoogleClient(gId, gSecret) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 label = { Text("Client Secret") }, singleLine = true,
             )
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedButton(onClick = {
+                    // The JSON Google offers to download for a Desktop client: {"installed": {"client_id": …, "client_secret": …}}
+                    val f = com.foldmail.app.platform.Files.pick(multiple = false, title = "Vyberte JSON súbor z Google Cloud").firstOrNull()
+                    val parsed = if (f == null) null else try {
+                        val o = org.json.JSONObject(f.readText())
+                        val inner = o.optJSONObject("installed") ?: o.optJSONObject("web") ?: o
+                        inner.optString("client_id") to inner.optString("client_secret")
+                    } catch (_: Exception) { "" to "" }
+                    if (parsed == null) {
+                        // Cancelled.
+                    } else if (parsed.first.isBlank() || parsed.second.isBlank()) {
+                        com.foldmail.app.platform.Toast.makeText(context, "V súbore som nenašiel client_id a client_secret", com.foldmail.app.platform.Toast.LENGTH_LONG).show()
+                    } else {
+                        gId = parsed.first; gSecret = parsed.second
+                        settings.setGoogleClient(gId, gSecret)
+                        com.foldmail.app.platform.Toast.makeText(context, "Google klient uložený. Teraz pridaj Google účet v bočnom paneli.", com.foldmail.app.platform.Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Načítať JSON súbor…") }
+                androidx.compose.material3.TextButton(onClick = {
+                    com.foldmail.app.platform.Files.openUrl("https://console.cloud.google.com/apis/credentials")
+                }) { Text("Otvoriť Google Cloud") }
+            }
 
             HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.surfaceVariant)
             Header("Fotky účtov")

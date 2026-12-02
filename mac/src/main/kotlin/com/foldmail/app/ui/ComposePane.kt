@@ -158,7 +158,7 @@ fun ComposePane(
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmClose = false },
             title = { Text("Zavrieť rozpísaný email?") },
-            text = { Text("Môžeš si ho uložiť medzi koncepty a dokončiť neskôr." + if (pending.isNotEmpty()) " Prílohy sa do konceptu neukladajú." else "") },
+            text = { Text("Môžeš si ho uložiť medzi koncepty a dokončiť neskôr, aj s prílohami.") },
             confirmButton = {
                 Row {
                     androidx.compose.material3.TextButton(onClick = { confirmClose = false; onDiscard(); onClose() }) { Text("Zahodiť") }
@@ -166,7 +166,7 @@ fun ComposePane(
                         onSaveDraft(
                             com.foldmail.app.data.Draft(
                                 draftId ?: java.util.UUID.randomUUID().toString(), to, cc, bcc, subject, body,
-                                from?.id ?: accountId, initialReplyTo, System.currentTimeMillis(),
+                                from?.id ?: accountId, initialReplyTo, System.currentTimeMillis(), pending.toList(),
                             ),
                         )
                         confirmClose = false; onClose()
@@ -176,7 +176,7 @@ fun ComposePane(
             dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmClose = false }) { Text("Späť") } },
         )
     }
-    Column(modifier.background(MaterialTheme.colorScheme.background).safeTop().imePadding().navigationBarsPadding()) {
+    Column(modifier.background(MaterialTheme.colorScheme.background).safeTop().imePadding().navigationBarsPadding().dropFiles { pending.addAll(it) }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 0.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { requestClose() }) { Icon(Icons.Filled.Close, contentDescription = "Zavrieť") }
             Text("Nový email", Modifier.padding(start = 4.dp).weight(1f), style = MaterialTheme.typography.titleMedium)

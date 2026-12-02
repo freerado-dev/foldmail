@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -120,7 +121,8 @@ fun ChatPane(
         }
     }
 
-    Column(modifier.background(MaterialTheme.colorScheme.background).safeTop(minimum = 4, cutout = false).imePadding()) {
+    // Files dropped anywhere on the chat go to the reply bar below.
+    Column(modifier.background(MaterialTheme.colorScheme.background).safeTop(minimum = 4, cutout = false).imePadding().dropFiles { ChatDrop.files.value = ChatDrop.files.value + it }) {
         if (searching) {
             val focus = remember { androidx.compose.ui.focus.FocusRequester() }
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -324,6 +326,10 @@ private fun ReplyBar(key: String, title: String, replySubject: String, onSend: (
     var newSubject by rememberSaveable(key) { mutableStateOf("") }
     val pending = remember(key) { mutableStateListOf<Attachment>() }
     val actions = rememberAttachmentActions { pending.addAll(it) }
+    val dropped by ChatDrop.files.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(dropped) {
+        if (dropped.isNotEmpty()) { pending.addAll(dropped); ChatDrop.files.value = emptyList() }
+    }
     val canSend = text.isNotBlank() || pending.isNotEmpty()
 
     Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
@@ -411,3 +417,6 @@ class ChatScrollState {
 /** Lower case without diacritics, so "skuska" finds "skúška". */
 private fun plainText(s: String): String =
     java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+
+/** Files dropped on the open chat, waiting to be picked up by its reply bar. */
+object ChatDrop { val files = kotlinx.coroutines.flow.MutableStateFlow<List<Attachment>>(emptyList()) }
