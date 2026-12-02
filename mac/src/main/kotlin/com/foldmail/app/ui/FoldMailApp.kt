@@ -214,8 +214,20 @@ fun FoldMailApp(vm: MailViewModel) {
         LocalImageGallery provides { id: Long, list: List<Attachment>, i: Int -> gallery = GalleryRequest(id, list, i) },
     ) {
     gallery?.let { g -> ImageGallery(g, onClose = { gallery = null }) }
+    var drawerSwipe by remember { mutableFloatStateOf(0f) }
     ModalNavigationDrawer(
         drawerState = drawerState,
+        // Two-finger trackpad swipe: right opens the accounts drawer, left closes it.
+        // Rows consume their own swipes first, so this only sees swipes nothing else used.
+        modifier = Modifier.trackpadSwipe(
+            onDelta = { drawerSwipe += it },
+            onEnd = {
+                val threshold = 70f * density
+                if (drawerSwipe > threshold && drawerState.isClosed) scope.launch { drawerState.open() }
+                if (drawerSwipe < -threshold && drawerState.isOpen) scope.launch { drawerState.close() }
+                drawerSwipe = 0f
+            },
+        ),
         // Closed: our own detector opens it (so rows can use horizontal drags); open: the drawer handles closing swipes.
         gesturesEnabled = drawerState.isOpen,
         drawerContent = {

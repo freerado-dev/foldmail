@@ -125,7 +125,27 @@ fun SwipeRevealRow(
         x = (x + dx).coerceIn(-widthPx, 0f)
     }
 
-    Box(modifier.clipToBounds()) {
+    val scope = rememberCoroutineScope()
+    // Same rules as a mouse drag, fed by two-finger trackpad swipes.
+    val trackpad = Modifier.trackpadSwipe(
+        onDelta = { dx ->
+            if (!dragging) { dragging = true; total = 0f }
+            total += dx
+            x = (x + dx).coerceIn(-widthPx, 0f)
+        },
+        onEnd = {
+            dragging = false
+            if (!revealed && x == 0f && total > rightThresholdPx) {
+                onSwipeRight()
+            } else {
+                val open = x < -widthPx / 2f
+                onRevealedChange(open)
+                scope.launch { animate(x, if (open) -widthPx else 0f) { v, _ -> x = v } }
+            }
+        },
+    )
+
+    Box(modifier.clipToBounds().then(trackpad)) {
         Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.End) { actions() }
         Box(
             Modifier
