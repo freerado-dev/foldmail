@@ -23,13 +23,18 @@ object Notifier {
     private const val PREFIX = "mail_"
     private const val GROUP = "foldmail_new_mail"
 
+    /**
+     * By resource name, not number: resource numbers change between app builds, and a channel keeps the
+     * address it was created with, so after an update it pointed nowhere and Android played its default sound.
+     */
     private fun soundUri(context: Context, s: NotificationSound): Uri =
-        Uri.parse("android.resource://${context.packageName}/${s.rawRes}")
+        Uri.parse("android.resource://${context.packageName}/raw/${context.resources.getResourceEntryName(s.rawRes)}")
 
     /** Android fixes a channel's sound when it is created, so every sound gets its own channel. */
     private fun ensureChannel(context: Context, s: NotificationSound): String {
         val nm = context.getSystemService(NotificationManager::class.java)
-        val id = PREFIX + s.key
+        // "v2": new channels with the stable sound address; the old ones (by number) are removed below.
+        val id = PREFIX + "v2_" + s.key
         nm.notificationChannels.filter { it.id.startsWith(PREFIX) && it.id != id }.forEach { nm.deleteNotificationChannel(it.id) }
         if (nm.getNotificationChannel(id) == null) {
             val ch = NotificationChannel(id, "Nové emaily", NotificationManager.IMPORTANCE_HIGH)
