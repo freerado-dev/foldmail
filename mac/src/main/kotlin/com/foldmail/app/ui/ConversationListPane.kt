@@ -246,8 +246,8 @@ internal fun ConversationRow(
     val last = c.last
     val hasAttachment = ui.attachments[last.localId].orEmpty().isNotEmpty()
     val base = MaterialTheme.typography.bodyMedium
-    val titleStyle = base.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium)
-    val subjectStyle = base.copy(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = if (unread) FontWeight.Medium else FontWeight.Normal)
+    val titleStyle = base.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium)
+    val subjectStyle = base.copy(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal)
     val previewStyle: TextStyle = base.copy(fontSize = 10.sp, lineHeight = 14.sp)
 
     var askTrash by remember { mutableStateOf(false) }
@@ -292,14 +292,29 @@ internal fun ConversationRow(
                 .then(if (soft) Modifier.padding(horizontal = 6.dp, vertical = 2.dp) else Modifier)
                 .then(if (soft && selected) Modifier.softRaised(18.dp, MaterialTheme.colorScheme.surfaceVariant, 4.dp) else Modifier)
                 .clip(rowShape)
-                .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                // Unread chats get a light tint of the accent colour.
+                .background(
+                    when {
+                        selected -> MaterialTheme.colorScheme.surfaceVariant
+                        unread -> MaterialTheme.colorScheme.primary.copy(alpha = 0.07f)
+                        else -> Color.Transparent
+                    },
+                )
                 .onRightClick(onMore)
                 .combinedClickable(onClick = { if (revealed) onRevealedChange(false) else onOpen(c.key) }, onLongClick = onMore)
                 .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Avatar(title, size = 36.dp, isGroup = c.isGroup, address = c.participants.singleOrNull())
+            Box {
+                Avatar(title, size = 36.dp, isGroup = c.isGroup, address = c.participants.singleOrNull())
+                // Blue "new" dot on the avatar, like an unread mark in Mail.
+                if (unread) Box(
+                    Modifier.align(Alignment.TopStart).size(12.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.background).padding(2.dp)
+                        .clip(CircleShape).background(Color(0xFF0A84FF)),
+                )
+            }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(width = 4.dp, height = 13.dp).clip(RoundedCornerShape(2.dp)).background(Color(ui.accountColor(last.accountId))))
@@ -314,7 +329,7 @@ internal fun ConversationRow(
                 Text(last.subject, maxLines = 1, overflow = TextOverflow.Ellipsis, style = subjectStyle)
                 val preview = (if (hasAttachment) "[Prílohy] " else "") +
                     (if (last.isOutgoing) "Ty: " else "") + (ui.previews[last.localId] ?: previewOf(ui.bodies[last.localId].orEmpty()))
-                Text(preview, maxLines = 1, overflow = TextOverflow.Ellipsis, style = previewStyle, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
+                Text(preview, maxLines = 1, overflow = TextOverflow.Ellipsis, style = previewStyle, color = if (unread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
             }
             if (unread) {
                 val badge = if (soft) com.foldmail.designsystem.SoftRed else MaterialTheme.colorScheme.primary

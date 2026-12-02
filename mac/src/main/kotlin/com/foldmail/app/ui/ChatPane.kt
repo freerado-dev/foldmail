@@ -11,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -112,7 +114,13 @@ fun ChatPane(
     val heights = state.heights.getOrPut(conversation.key) { HashMap<Long, Int>() }
     val density = androidx.compose.ui.platform.LocalDensity.current
 
-    LaunchedEffect(conversation.key, conversation.unreadCount) { onOpened() }
+    // Messages that were unread when they appeared in this chat keep a "new" mark until the chat is left,
+    // even though opening the chat marks them read right away.
+    val newIds = remember(conversation.key) { androidx.compose.runtime.mutableStateListOf<Long>() }
+    LaunchedEffect(conversation.key, conversation.unreadCount) {
+        conversation.messages.filter { !it.isRead && !it.isOutgoing }.forEach { if (it.localId !in newIds) newIds.add(it.localId) }
+        onOpened()
+    }
     LaunchedEffect(conversation.key, messages.size) {
         // Jump to the newest message only when the chat is first opened or gets new mail; coming back from a full email keeps the position.
         if (messages.isNotEmpty() && state.seenCounts[conversation.key] != messages.size) {
@@ -203,6 +211,9 @@ fun ChatPane(
                         )
                     }
                     val startsThread = prev == null || threadOf[prev.localId] != threadOf[m.localId]
+                    val isNew = m.localId in newIds
+                    if (isNew && (prev == null || prev.localId !in newIds)) NewMessagesDivider(newIds.size)
+                    Box(Modifier.fillMaxWidth()) {
                     MessageRow(
                         m = m,
                         subject = null,
@@ -216,6 +227,11 @@ fun ChatPane(
                         selected = selectedId == m.localId,
                         onClick = { selectedId = if (selectedId == m.localId) null else m.localId },
                     )
+                    // Blue dot at the start of each new message.
+                    if (isNew) Box(
+                        Modifier.align(Alignment.TopStart).padding(top = 2.dp).size(10.dp).clip(CircleShape).background(NEW_BLUE),
+                    )
+                    }
                 }
             }
         }
@@ -420,3 +436,19 @@ private fun plainText(s: String): String =
 
 /** Files dropped on the open chat, waiting to be picked up by its reply bar. */
 object ChatDrop { val files = kotlinx.coroutines.flow.MutableStateFlow<List<Attachment>>(emptyList()) }
+
+private val NEW_BLUE = androidx.compose.ui.graphics.Color(0xFF0A84FF)
+
+/** Line above the first message that was unread when the chat opened. */
+@Composable
+private fun NewMessagesDivider(count: Int) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).height(1.dp).background(NEW_BLUE.copy(alpha = 0.5f)))
+        Text(
+            if (count == 1) "Nová správa" else "Nové správy ($count)",
+            Modifier.padding(horizontal = 10.dp),
+            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = NEW_BLUE,
+        )
+        Box(Modifier.weight(1f).height(1.dp).background(NEW_BLUE.copy(alpha = 0.5f)))
+    }
+}
