@@ -40,6 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.foldmail.app.Attachment
@@ -74,6 +79,7 @@ private fun RecipientField(
     trailing: @Composable (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val typed = value.substringAfterLast(',').substringAfterLast(';').trim().lowercase()
     val already = splitAddresses(value).map { it.lowercase() }.toSet()
     val suggestions = remember(typed, contacts, names, value, focused) {
@@ -84,7 +90,7 @@ private fun RecipientField(
             .take(if (typed.isEmpty()) 6 else 5).toList()
     }
     BoxField(
-        value, onChange, Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+        value, onChange, Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged { focused = it.isFocused },
         placeholder = label, singleLine = true, trailing = trailing,
     )
     if (suggestions.isNotEmpty()) {
@@ -92,10 +98,20 @@ private fun RecipientField(
             suggestions.forEach { address ->
                 val name = nameOf(address, names)
                 Row(
-                    Modifier.fillMaxWidth().clickable {
-                        val cut = maxOf(value.lastIndexOf(','), value.lastIndexOf(';'))
-                        onChange((if (cut >= 0) value.substring(0, cut + 1) + " " else "") + address + ", ")
-                    }.padding(vertical = 4.dp),
+                    // Picked on mouse press, before the click takes focus away from the field
+                    // (that would hide these suggestions before a normal click finishes).
+                    Modifier.fillMaxWidth()
+                        .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
+                        .pointerInput(address, value) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                down.consume()
+                                val cut = maxOf(value.lastIndexOf(','), value.lastIndexOf(';'))
+                                onChange((if (cut >= 0) value.substring(0, cut + 1) + " " else "") + address + ", ")
+                                try { focusRequester.requestFocus() } catch (_: Exception) {}
+                            }
+                        }
+                        .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Avatar(name, size = 32.dp, address = address)
