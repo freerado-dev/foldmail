@@ -273,7 +273,13 @@ class MailViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         flags.update { it.copy(trashed = it.trashed + ids) }
-        offerUndo(text) { flags.update { it.copy(trashed = it.trashed - ids.toSet()) } }
+        saveTrashed()
+        // Into the server's trash too, so the phone/Mac/Gmail web stop showing it.
+        repo.trashOnServer(ids)
+        offerUndo(text) {
+            flags.update { it.copy(trashed = it.trashed - ids.toSet()) }
+            repo.restoreFromServerTrash(ids)
+        }
     }
 
     fun moveTo(key: String, folder: Folder) {
@@ -285,6 +291,8 @@ class MailViewModel(app: Application) : AndroidViewModel(app) {
                 val before = flags.value
                 com.foldmail.app.data.Notifier.cancel(getApplication(), ids)
                 repo.moveMessages(ids, Folder.Archive)
+                val wasTrashed = ids.filter { it in flags.value.trashed }
+                if (wasTrashed.isNotEmpty()) repo.restoreFromServerTrash(wasTrashed)
                 flags.update { it.copy(archived = it.archived + (key to clock()), snoozed = it.snoozed - key, trashed = it.trashed - ids.toSet()) }
                 offerUndo("Archivované") {
                     repo.moveMessages(ids, Folder.Inbox)
@@ -297,6 +305,8 @@ class MailViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             Folder.Inbox -> {
+                val wasTrashed = ids.filter { it in flags.value.trashed }
+                if (wasTrashed.isNotEmpty()) repo.restoreFromServerTrash(wasTrashed)
                 repo.moveMessages(ids, Folder.Inbox)
                 flags.update { it.copy(archived = it.archived - key, snoozed = it.snoozed - key, trashed = it.trashed - ids.toSet()) }
             }
@@ -312,6 +322,11 @@ class MailViewModel(app: Application) : AndroidViewModel(app) {
         if (ids.isEmpty()) return
         repo.moveMessages(ids, Folder.Trash)
         flags.update { it.copy(trashed = it.trashed - ids.toSet()) }
+    }
+
+    /** Written at once (not only by the collector), so a sync running right now already keeps these in the trash. */
+    private fun saveTrashed() {
+        prefs.edit().putStringSet("trashed", flags.value.trashed.mapTo(HashSet()) { it.toString() }).apply()
     }
 
     private fun Set<String>.toggle(k: String) = if (k in this) this - k else this + k

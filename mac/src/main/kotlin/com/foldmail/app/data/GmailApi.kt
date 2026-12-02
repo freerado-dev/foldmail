@@ -129,6 +129,10 @@ object GmailApi {
         request("POST", "$BASE/messages/$id/trash", token, "")
     }
 
+    fun untrash(token: String, id: String) {
+        request("POST", "$BASE/messages/$id/untrash", token, "")
+    }
+
     fun markRead(token: String, id: String) {
         request("POST", "$BASE/messages/$id/modify", token, JSONObject().put("removeLabelIds", JSONArray().put("UNREAD")).toString())
     }
