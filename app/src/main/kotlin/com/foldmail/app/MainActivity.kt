@@ -36,6 +36,13 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(com.foldmail.app.data.Notifier.EXTRA_FROM_NOTIFICATION, false)) NavSignal.goHome.value++
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Coming back to the app: pick up what changed on other devices (read, deleted) right away.
+        com.foldmail.app.data.GmailRepository.get(this).refresh()
+        com.foldmail.app.data.ImapRepository.get(this).refresh()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) NavSignal.route(intent)
