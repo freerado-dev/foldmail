@@ -348,20 +348,21 @@ private fun TrashChoiceDialog(count: Int, onLast: () -> Unit, onAll: () -> Unit,
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         androidx.compose.material3.Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.background) {
             Column {
-                Row(
-                    Modifier.fillMaxWidth().clickable(onClick = onLast).padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.Delete, null, Modifier.size(24.dp))
-                    Text("Vymazať poslednú správu", Modifier.padding(start = 16.dp))
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                // Whole chat first (plain), the last message alone below in red.
                 Row(
                     Modifier.fillMaxWidth().clickable(onClick = onAll).padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Icon(Icons.Filled.Delete, null, Modifier.size(24.dp))
+                    Text("Vymazať všetky správy ($count)", Modifier.padding(start = 16.dp))
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                Row(
+                    Modifier.fillMaxWidth().clickable(onClick = onLast).padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Icon(Icons.Filled.Delete, null, Modifier.size(24.dp), tint = Color(0xFFE53935))
-                    Text("Vymazať všetky správy ($count)", Modifier.padding(start = 16.dp), color = Color(0xFFE53935))
+                    Text("Vymazať poslednú správu", Modifier.padding(start = 16.dp), color = Color(0xFFE53935))
                 }
             }
         }
