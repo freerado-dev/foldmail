@@ -204,12 +204,32 @@ class GmailRepository private constructor(private val context: Context) {
                 }
             Notifier.notifyNew(context, news)
         }
+        // Read/unread made elsewhere (FoldMail on another device, Gmail web…): one cheap list of unread ids
+        // brings every saved message in step, not only the newest few that were downloaded again.
+        val gone = ArrayList<Long>()
+        try {
+            val unread = GmailApi.listAllIdsQuery(token, "is:unread -in:drafts").toHashSet()
+            cache.entries.filter { it.key.startsWith(prefix) }.forEach { (key, cur) ->
+                val gid = key.substringAfter(':')
+                val read = gid !in unread
+                if (cur.email.isRead != read) {
+                    val upd = cur.copy(email = cur.email.copy(isRead = read))
+                    cache[key] = upd
+                    store.write(account.id, gid, gmailIds[cur.email.localId]?.third ?: "", upd)
+                    if (read) gone += cur.email.localId
+                }
+            }
+        } catch (_: Exception) {
+            // keep the old state; the next sync tries again
+        }
         // Forget messages that disappeared on the server (deleted elsewhere, moved to spam or trash).
         val keep = ids.mapTo(HashSet()) { prefix + it }
         cache.keys.filter { it.startsWith(prefix) && it !in keep }.forEach {
-            cache.remove(it)
+            cache.remove(it)?.let { old -> gone += old.email.localId }
             store.delete(account.id, it.substringAfter(':'))
         }
+        // Their new-mail notifications are no longer needed.
+        Notifier.cancel(context, gone)
         if (failure != null && missingTotal > 0 && done == 0) throw failure!!
     }
 

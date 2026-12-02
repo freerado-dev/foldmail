@@ -332,7 +332,11 @@ class ImapRepository private constructor(private val context: Context) {
     }
 
     private fun dropLocal(accountId: Long, gid: String) {
-        cache.remove("$accountId:$gid")?.let { index.remove(it.email.localId) }
+        cache.remove("$accountId:$gid")?.let {
+            index.remove(it.email.localId)
+            // Deleted or moved elsewhere: its new-mail notification is no longer needed.
+            Notifier.cancel(context, listOf(it.email.localId))
+        }
         store.delete(accountId, gid)
     }
 
@@ -351,6 +355,8 @@ class ImapRepository private constructor(private val context: Context) {
         val upd = cur.copy(email = cur.email.copy(isRead = read))
         cache[key] = upd
         store.write(accountId, gid, "", upd)
+        // Read on another device: remove its new-mail notification here.
+        if (read) Notifier.cancel(context, listOf(cur.email.localId))
     }
 
     // ---------------------------------------------------------------- parsing

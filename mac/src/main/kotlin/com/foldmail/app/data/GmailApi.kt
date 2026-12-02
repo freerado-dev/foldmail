@@ -78,6 +78,20 @@ object GmailApi {
         return (0 until arr.length()).map { arr.getJSONObject(it).getString("id") }
     }
 
+    /** Every message id matching a Gmail search (all pages), e.g. "is:unread". */
+    fun listAllIdsQuery(token: String, query: String): List<String> {
+        val out = ArrayList<String>()
+        var page: String? = null
+        do {
+            val q = java.net.URLEncoder.encode(query, "UTF-8")
+            val url = "$BASE/messages?q=$q&maxResults=500" + (page?.let { "&pageToken=$it" } ?: "")
+            val json = JSONObject(request("GET", url, token))
+            json.optJSONArray("messages")?.let { arr -> for (i in 0 until arr.length()) out += arr.getJSONObject(i).getString("id") }
+            page = json.optString("nextPageToken").ifBlank { null }
+        } while (page != null)
+        return out
+    }
+
     /** Every message id, newest first, without spam, trash and drafts. */
     fun listAllIds(token: String): List<String> {
         val out = ArrayList<String>()
