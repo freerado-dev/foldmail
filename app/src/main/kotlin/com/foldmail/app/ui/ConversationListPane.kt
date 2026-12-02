@@ -304,6 +304,7 @@ internal fun ConversationRow(
                     Box(Modifier.size(width = 4.dp, height = 13.dp).clip(RoundedCornerShape(2.dp)).background(Color(ui.accountColor(last.accountId))))
                     // Name (and flags) take all free space, so the time is always flush right.
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        if (unread) Box(Modifier.padding(start = 5.dp).size(7.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
                         Text(title, Modifier.weight(1f, fill = false).padding(start = 5.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = titleStyle)
                         if (c.key in ui.flags.muted) Icon(Icons.Filled.NotificationsOff, null, Modifier.padding(start = 4.dp).size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (c.key in ui.flags.priority) Icon(Icons.Filled.PriorityHigh, null, Modifier.padding(start = 2.dp).size(12.dp), tint = Color(0xFFFF3B30))

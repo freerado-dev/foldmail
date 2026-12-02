@@ -111,7 +111,20 @@ fun ChatPane(
     val heights = state.heights.getOrPut(conversation.key) { HashMap<Long, Int>() }
     val density = androidx.compose.ui.platform.LocalDensity.current
 
-    LaunchedEffect(conversation.key, conversation.unreadCount) { onOpened() }
+    var firstRun by remember(conversation.key) { mutableStateOf(true) }
+    LaunchedEffect(conversation.key, conversation.unreadCount) {
+        // A chat opened afresh forgets the old highlights; coming back from a full email within a minute keeps them.
+        if (firstRun) {
+            firstRun = false
+            if (System.currentTimeMillis() - (state.leftAt[conversation.key] ?: 0L) > 60_000L) state.newIds.remove(conversation.key)
+        }
+        val fresh = conversation.messages.filter { !it.isRead && !it.isOutgoing }.map { it.localId }
+        if (fresh.isNotEmpty()) state.newIds[conversation.key] = (state.newIds[conversation.key] ?: emptySet()) + fresh
+        onOpened()
+    }
+    androidx.compose.runtime.DisposableEffect(conversation.key) { onDispose { state.leftAt[conversation.key] = System.currentTimeMillis() } }
+    val newIds = state.newIds[conversation.key] ?: emptySet()
+    val firstNewId = messages.firstOrNull { it.localId in newIds }?.localId
     LaunchedEffect(conversation.key, messages.size) {
         // Jump to the newest message only when the chat is first opened or gets new mail; coming back from a full email keeps the position.
         if (messages.isNotEmpty() && state.seenCounts[conversation.key] != messages.size) {
@@ -200,6 +213,13 @@ fun ChatPane(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    if (m.localId == firstNewId) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f).height(1.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)))
+                            Text("Nové správy", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            Box(Modifier.weight(1f).height(1.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)))
+                        }
+                    }
                     val startsThread = prev == null || threadOf[prev.localId] != threadOf[m.localId]
                     MessageRow(
                         m = m,
@@ -209,6 +229,7 @@ fun ChatPane(
                         senderName = nameOf(normalizeAddress(m.from), ui.names),
                         selfInitial = ui.selfAddress.take(1).uppercase().ifEmpty { "J" },
                         onOpenFull = { onAction(MessageAction.ShowFull, m) },
+                        isNew = m.localId in newIds,
                         starred = m.localId in ui.flags.starredMsgs,
                         onStar = { onToggleStar(m.localId) },
                         selected = selectedId == m.localId,
@@ -239,6 +260,7 @@ private fun MessageRow(
     senderName: String,
     selfInitial: String,
     onOpenFull: () -> Unit,
+    isNew: Boolean,
     starred: Boolean,
     onStar: () -> Unit,
     selected: Boolean,
@@ -279,6 +301,7 @@ private fun MessageRow(
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isNew) Box(Modifier.padding(end = 6.dp).size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (blue) Color.White else MaterialTheme.colorScheme.primary))
                     Text(
                         m.subject.ifBlank { "(bez predmetu)" },
                         Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -406,6 +429,9 @@ class ChatScrollState {
     val listStates = HashMap<String, androidx.compose.foundation.lazy.LazyListState>()
     val heights = HashMap<String, HashMap<Long, Int>>()
     val seenCounts = HashMap<String, Int>()
+    /** Messages that were unread when the chat was opened (they are marked read at once, but stay highlighted). */
+    val newIds = androidx.compose.runtime.mutableStateMapOf<String, Set<Long>>()
+    val leftAt = HashMap<String, Long>()
 }
 
 /** Lower case without diacritics, so "skuska" finds "skúška". */
