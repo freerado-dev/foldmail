@@ -6,9 +6,24 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
+/** An image inside the HTML body, referenced as `cid:<cid>`. */
+class InlineImage(val cid: String, val mimeType: String, val bytes: ByteArray, val name: String)
+
+/**
+ * Formatted body from the editor, registered under its plain-text version just before sending,
+ * so the senders can add an HTML alternative without changing the send API.
+ */
+object RichBody {
+    class Rich(val html: String, val images: List<InlineImage>)
+    private val pending = ConcurrentHashMap<String, Rich>()
+    fun put(plain: String, rich: Rich) { pending[plain] = rich }
+    fun take(plain: String): Rich? = pending.remove(plain)
+}
+
 /** The user's signature: text plus an optional small photo that goes out as an inline image in an HTML alternative. */
 object Signature {
-    class Html(val html: String, val photo: ByteArray)
+    /** HTML alternative of a message (formatted body and/or signature with photo) and its inline images. */
+    class Html(val html: String, val images: List<InlineImage>)
 
     private val pending = ConcurrentHashMap<String, Html>()
 
@@ -33,19 +48,27 @@ object Signature {
 
     fun removePhoto(context: Context, accountId: Long) { photoFile(context, accountId).delete() }
 
-    /** Body with the plain-text signature added; remembers the HTML variant (with the photo) for the sender. */
+    /** Body with the plain-text signature added; remembers the HTML variant (formatting, photo) for the sender. */
     fun apply(context: Context, accountId: Long, body: String, isReply: Boolean): String {
-        if (!enabled(context, accountId) || (isReply && !onReplies(context, accountId))) return body
-        val text = text(context, accountId).trim()
-        val photo = if (hasPhoto(context, accountId)) photoFile(context, accountId).readBytes() else null
-        if (text.isEmpty() && photo == null) return body
+        val rich = RichBody.take(body)
+        fun esc(t: String) = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        fun page(inner: String) = "<html><head><meta charset=\"utf-8\"><style>p{margin:0}</style></head>" +
+            "<body style=\"font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:14px\">" + inner + "</body></html>"
+        val signOn = enabled(context, accountId) && !(isReply && !onReplies(context, accountId))
+        val text = if (signOn) text(context, accountId).trim() else ""
+        val photo = if (signOn && hasPhoto(context, accountId)) photoFile(context, accountId).readBytes() else null
+        if (text.isEmpty() && photo == null) {
+            if (rich != null) pending[body] = Html(page(rich.html), rich.images)
+            return body
+        }
         val full = if (text.isEmpty()) body else body.trimEnd() + "\n\n-- \n" + text
-        if (photo != null) {
-            fun esc(t: String) = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            val html = "<div style=\"white-space:pre-wrap\">" + esc(body.trimEnd()) + "</div><br>-- <br>" +
-                "<img src=\"cid:sigphoto\" style=\"max-width:120px;height:auto\" alt=\"\"><br>" +
+        if (photo != null || rich != null) {
+            val bodyHtml = rich?.html ?: ("<div style=\"white-space:pre-wrap\">" + esc(body.trimEnd()) + "</div>")
+            val sigHtml = "<br>-- <br>" +
+                (if (photo != null) "<img src=\"cid:sigphoto\" style=\"max-width:120px;height:auto\" alt=\"\"><br>" else "") +
                 "<div style=\"white-space:pre-wrap\">" + esc(text) + "</div>"
-            pending[full] = Html(html, photo)
+            val images = rich?.images.orEmpty() + listOfNotNull(photo?.let { InlineImage("sigphoto", "image/jpeg", it, "podpis.jpg") })
+            pending[full] = Html(if (rich != null) page(bodyHtml + sigHtml) else bodyHtml + sigHtml, images)
         }
         return full
     }

@@ -288,7 +288,7 @@ object MimeBuilder {
         references: List<String>,
         parts: List<Part>,
         sigHtml: String? = null,
-        sigPhoto: ByteArray? = null,
+        sigImages: List<InlineImage> = emptyList(),
         boundary: String = "foldmail-" + java.util.UUID.randomUUID().toString().replace("-", ""),
     ): String {
         val mime = Base64.getMimeEncoder(76, "\r\n".toByteArray())
@@ -305,22 +305,30 @@ object MimeBuilder {
             .append("Content-Type: text/plain; charset=UTF-8\r\n")
             .append("Content-Transfer-Encoding: base64\r\n\r\n")
             .append(mime.encodeToString(body.toByteArray(Charsets.UTF_8))).append("\r\n")
-        val bodyBlock: CharSequence = if (sigHtml == null || sigPhoto == null) textPart else {
+        val bodyBlock: CharSequence = if (sigHtml == null) textPart else {
             val alt = "$boundary-alt"; val rel = "$boundary-rel"
-            StringBuilder()
+            val htmlPart = StringBuilder()
+                .append("Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")
+                .append(mime.encodeToString(sigHtml.toByteArray(Charsets.UTF_8))).append("\r\n")
+            val sb2 = StringBuilder()
                 .append("Content-Type: multipart/alternative; boundary=\"").append(alt).append("\"\r\n\r\n")
                 .append("--").append(alt).append("\r\n").append(textPart)
                 .append("--").append(alt).append("\r\n")
-                .append("Content-Type: multipart/related; boundary=\"").append(rel).append("\"\r\n\r\n")
-                .append("--").append(rel).append("\r\n")
-                .append("Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")
-                .append(mime.encodeToString(sigHtml.toByteArray(Charsets.UTF_8))).append("\r\n")
-                .append("--").append(rel).append("\r\n")
-                .append("Content-Type: image/jpeg; name=\"podpis.jpg\"\r\nContent-ID: <sigphoto>\r\n")
-                .append("Content-Disposition: inline; filename=\"podpis.jpg\"\r\nContent-Transfer-Encoding: base64\r\n\r\n")
-                .append(mime.encodeToString(sigPhoto)).append("\r\n")
-                .append("--").append(rel).append("--\r\n")
-                .append("--").append(alt).append("--\r\n")
+            if (sigImages.isEmpty()) {
+                sb2.append(htmlPart)
+            } else {
+                sb2.append("Content-Type: multipart/related; boundary=\"").append(rel).append("\"\r\n\r\n")
+                    .append("--").append(rel).append("\r\n").append(htmlPart)
+                for (img in sigImages) {
+                    val n = encodeWord(img.name)
+                    sb2.append("--").append(rel).append("\r\n")
+                        .append("Content-Type: ").append(img.mimeType).append("; name=\"").append(n).append("\"\r\nContent-ID: <").append(img.cid).append(">\r\n")
+                        .append("Content-Disposition: inline; filename=\"").append(n).append("\"\r\nContent-Transfer-Encoding: base64\r\n\r\n")
+                        .append(mime.encodeToString(img.bytes)).append("\r\n")
+                }
+                sb2.append("--").append(rel).append("--\r\n")
+            }
+            sb2.append("--").append(alt).append("--\r\n")
         }
         if (parts.isEmpty()) {
             sb.append(bodyBlock)

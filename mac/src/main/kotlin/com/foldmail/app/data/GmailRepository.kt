@@ -240,7 +240,7 @@ class GmailRepository private constructor(private val context: Context) {
                 val raw = MimeBuilder.build(
                     from = account.email, to = to, cc = cc, bcc = bcc, subject = subject, body = body,
                     inReplyTo = inReplyTo, references = listOfNotNull(inReplyTo), parts = parts,
-                    sigHtml = sig?.html, sigPhoto = sig?.photo,
+                    sigHtml = sig?.html, sigImages = sig?.images.orEmpty(),
                 )
                 GmailApi.send(token, raw, inReplyTo?.let { threadByMessageId[it] })
                 sync()

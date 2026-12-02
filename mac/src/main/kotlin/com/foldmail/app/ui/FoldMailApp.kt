@@ -108,6 +108,8 @@ fun FoldMailApp(vm: MailViewModel) {
     var composeReplyTo by rememberSaveable { mutableStateOf<String?>(null) }
     var composeAccount by rememberSaveable { mutableStateOf(-1L) }
     var composeFiles by remember { mutableStateOf(emptyList<Attachment>()) }
+    var composeHtml by remember { mutableStateOf<String?>(null) }
+    var composeInline by remember { mutableStateOf(emptyList<Attachment>()) }
     var draftVersion by rememberSaveable { mutableStateOf(0) }
     var composeBcc by rememberSaveable { mutableStateOf("") }
     var composeDraftId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -161,7 +163,7 @@ fun FoldMailApp(vm: MailViewModel) {
     fun showList() { tab = MainTab.Chats; openKey = null; composing = false; viewingId = null; showSettings = false; showDrafts = false; scope.launch { drawerState.close() } }
 
     fun startCompose(to: String = "") {
-        composeTo = to; composeSubject = ""; composeBody = ""; composeCc = ""; composeReplyTo = null; composeAccount = -1L; composeFiles = emptyList(); composeBcc = ""; composeDraftId = null
+        composeTo = to; composeSubject = ""; composeBody = ""; composeCc = ""; composeReplyTo = null; composeAccount = -1L; composeFiles = emptyList(); composeBcc = ""; composeDraftId = null; composeHtml = null; composeInline = emptyList()
         draftVersion++; composing = true; showSettings = false; showDrafts = false; tab = MainTab.Chats
     }
     androidx.compose.runtime.LaunchedEffect(goHomeTick) {
@@ -196,13 +198,13 @@ fun FoldMailApp(vm: MailViewModel) {
                 composeCc = ""
                 composeSubject = prefixSubject(m.subject, "Re: ")
                 composeBody = quoteForReply(m, body, ui.names)
-                composeReplyTo = m.messageId; composeAccount = m.accountId; composeFiles = emptyList(); composeBcc = ""; composeDraftId = null
+                composeReplyTo = m.messageId; composeAccount = m.accountId; composeFiles = emptyList(); composeBcc = ""; composeDraftId = null; composeHtml = null; composeInline = emptyList()
                 draftVersion++; composing = true; viewingId = null; tab = MainTab.Chats
             }
             MessageAction.Forward -> {
                 composeTo = ""; composeCc = ""; composeSubject = prefixSubject(m.subject, "Fwd: ")
                 composeBody = forwardBody(m, body)
-                composeReplyTo = null; composeAccount = m.accountId; composeBcc = ""; composeDraftId = null
+                composeReplyTo = null; composeAccount = m.accountId; composeBcc = ""; composeDraftId = null; composeHtml = null; composeInline = emptyList()
                 val atts = ui.attachments[m.localId].orEmpty()
                 scope.launch {
                     if (atts.isNotEmpty()) Toast.makeText(context, "Pripravujem prílohy…", Toast.LENGTH_SHORT).show()
@@ -288,6 +290,7 @@ fun FoldMailApp(vm: MailViewModel) {
                     onOpen = { d ->
                         composeTo = d.to; composeCc = d.cc; composeBcc = d.bcc; composeSubject = d.subject; composeBody = d.body
                         composeReplyTo = d.replyTo; composeAccount = d.accountId; composeFiles = d.files; composeDraftId = d.id
+                        composeHtml = d.html; composeInline = d.inline
                         draftVersion++; composing = true; showDrafts = false
                     },
                     modifier = mod,
@@ -303,6 +306,8 @@ fun FoldMailApp(vm: MailViewModel) {
                         initialBcc = composeBcc,
                         draftId = composeDraftId,
                         initialReplyTo = composeReplyTo,
+                        initialHtml = composeHtml,
+                        initialInline = composeInline,
                         closeSignal = composeCloseSignal,
                         onSaveDraft = { com.foldmail.app.data.DraftStore.save(context, it); Toast.makeText(context, "Koncept uložený", Toast.LENGTH_SHORT).show() },
                         onDiscard = { com.foldmail.app.data.DraftStore.delete(context, composeDraftId) },

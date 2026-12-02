@@ -13,6 +13,10 @@ data class Draft(
     val id: String, val to: String, val cc: String, val bcc: String, val subject: String, val body: String,
     val accountId: Long, val replyTo: String?, val updated: Long,
     val files: List<Attachment> = emptyList(),
+    /** Formatted body from the editor (HTML), when formatting was used. */
+    val html: String? = null,
+    /** Pictures placed in the formatted body (sent inline, not as attachments). */
+    val inline: List<Attachment> = emptyList(),
 )
 
 object DraftStore {
@@ -32,17 +36,21 @@ object DraftStore {
             val arr = JSONArray(raw)
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
-                val fa = o.optJSONArray("files") ?: JSONArray()
-                val files = (0 until fa.length()).mapNotNull { j ->
-                    val f = fa.getJSONObject(j)
-                    val uri = f.optString("uri").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                    // Skip copies that disappeared (e.g. the app data folder was cleaned).
-                    if (com.foldmail.app.platform.Files.fromUri(uri)?.exists() != true) return@mapNotNull null
-                    Attachment(f.optString("name", "príloha"), uri, f.optString("mime", "application/octet-stream"), f.optLong("size", -1L).takeIf { it >= 0 })
+                fun filesOf(key: String): List<Attachment> {
+                    val fa = o.optJSONArray(key) ?: JSONArray()
+                    return (0 until fa.length()).mapNotNull { j ->
+                        val f = fa.getJSONObject(j)
+                        val uri = f.optString("uri").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                        // Skip copies that disappeared (e.g. the app data folder was cleaned).
+                        if (com.foldmail.app.platform.Files.fromUri(uri)?.exists() != true) return@mapNotNull null
+                        Attachment(f.optString("name", "príloha"), uri, f.optString("mime", "application/octet-stream"), f.optLong("size", -1L).takeIf { it >= 0 })
+                    }
                 }
+                val files = filesOf("files")
                 Draft(
                     o.getString("id"), o.optString("to"), o.optString("cc"), o.optString("bcc"), o.optString("subject"), o.optString("body"),
                     o.optLong("account", -1L), o.optString("replyTo").takeIf { it.isNotEmpty() }, o.optLong("updated"), files,
+                    o.optString("html").takeIf { it.isNotEmpty() }, filesOf("inline"),
                 )
             }
         } catch (_: Exception) { emptyList() }
@@ -51,13 +59,13 @@ object DraftStore {
     private fun persist(context: Context) {
         val arr = JSONArray()
         drafts.value.forEach {
-            val fa = JSONArray()
-            it.files.forEach { a ->
-                fa.put(JSONObject().put("name", a.name).put("uri", a.uri ?: "").put("mime", a.mimeType).put("size", a.sizeBytes ?: -1L))
+            fun arrOf(list: List<Attachment>) = JSONArray().also { fa ->
+                list.forEach { a -> fa.put(JSONObject().put("name", a.name).put("uri", a.uri ?: "").put("mime", a.mimeType).put("size", a.sizeBytes ?: -1L)) }
             }
+            val fa = arrOf(it.files)
             arr.put(JSONObject().put("id", it.id).put("to", it.to).put("cc", it.cc).put("bcc", it.bcc).put("subject", it.subject)
                 .put("body", it.body).put("account", it.accountId).put("replyTo", it.replyTo ?: "").put("updated", it.updated)
-                .put("files", fa))
+                .put("files", fa).put("html", it.html ?: "").put("inline", arrOf(it.inline)))
         }
         prefs(context).edit().putString("list", arr.toString()).apply()
     }
@@ -65,7 +73,7 @@ object DraftStore {
     /** Copies the draft's local attachment files into its own folder; files already there are kept as they are. */
     private fun keepFiles(d: Draft): Draft {
         val dir = dirOf(d.id)
-        val kept = d.files.mapNotNull { a ->
+        fun copyAll(list: List<Attachment>) = list.mapNotNull { a ->
             val src = com.foldmail.app.platform.Files.fromUri(a.uri)?.takeIf { it.isFile } ?: return@mapNotNull null
             if (src.parentFile?.canonicalPath == dir.canonicalPath) return@mapNotNull a
             try {
@@ -77,10 +85,12 @@ object DraftStore {
                 a.copy(uri = target.toURI().toString(), sizeBytes = target.length())
             } catch (_: Exception) { null }
         }
+        val files = copyAll(d.files)
+        val inline = copyAll(d.inline)
         // Remove copies the user took out of the draft.
-        val keep = kept.mapNotNull { com.foldmail.app.platform.Files.fromUri(it.uri)?.canonicalPath }.toSet()
+        val keep = (files + inline).mapNotNull { com.foldmail.app.platform.Files.fromUri(it.uri)?.canonicalPath }.toSet()
         dir.listFiles()?.forEach { if (it.canonicalPath !in keep) it.delete() }
-        return d.copy(files = kept)
+        return d.copy(files = files, inline = inline)
     }
 
     fun save(context: Context, d: Draft) {

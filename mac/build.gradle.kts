@@ -30,6 +30,8 @@ dependencies {
     implementation(libs.coroutines.core)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.coroutines.get()}")
     implementation("org.json:json:20240303")
+    // Rich text editor for formatted emails (bold, colours, lists…); exports HTML.
+    implementation("com.mohamedrejeb.richeditor:richeditor-compose:1.0.0-rc13")
     implementation("com.sun.mail:javax.mail:1.6.2")
     implementation("javax.activation:activation:1.1.1")
     for (m in listOf("base", "graphics", "controls", "media", "web", "swing")) {

@@ -140,6 +140,8 @@ fun ComposePane(
     initialBcc: String = "",
     draftId: String? = null,
     initialReplyTo: String? = null,
+    initialHtml: String? = null,
+    initialInline: List<Attachment> = emptyList(),
     closeSignal: Int = 0,
     onSaveDraft: (com.foldmail.app.data.Draft) -> Unit = {},
     onDiscard: () -> Unit = {},
@@ -155,7 +157,17 @@ fun ComposePane(
     val from = accounts.firstOrNull { it.id == accountId } ?: accounts.firstOrNull()
     var showCc by rememberSaveable { mutableStateOf(initialCc.isNotBlank()) }
     var subject by rememberSaveable { mutableStateOf(initialSubject) }
-    var body by rememberSaveable { mutableStateOf(initialBody) }
+    // Formatted body (Thunderbird-like toolbar). The plain text is what Android and the text part get.
+    val rich = com.mohamedrejeb.richeditor.model.rememberRichTextState()
+    val editorFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (initialHtml != null) rich.setHtml(initialHtml)
+        else if (initialBody.isNotEmpty()) rich.setText(initialBody, androidx.compose.ui.text.TextRange(0))
+    }
+    var formatted by remember { mutableStateOf(initialHtml != null) }
+    val inline = remember { mutableStateListOf<Attachment>().apply { addAll(initialInline) } }
+    val body = rich.annotatedString.text.replace("\u200B", "")
+    fun formattedHtml(): String? = if (formatted) rich.toHtml() else null
     val pending = remember { mutableStateListOf<Attachment>().apply { addAll(initialAttachments) } }
     val actions = rememberAttachmentActions { pending.addAll(it) }
 
@@ -163,11 +175,11 @@ fun ComposePane(
     val ccList = splitAddresses(cc)
     val bccList = splitAddresses(bcc)
     val canSend = recipients.isNotEmpty() && (recipients + ccList + bccList).all { '@' in it } &&
-        (body.isNotBlank() || pending.isNotEmpty())
+        (body.isNotBlank() || pending.isNotEmpty() || inline.isNotEmpty())
 
     var confirmClose by remember { mutableStateOf(false) }
     val startSignal = remember { closeSignal }
-    val hasContent = to.isNotBlank() || cc.isNotBlank() || subject.isNotBlank() || body.isNotBlank() || pending.isNotEmpty()
+    val hasContent = to.isNotBlank() || cc.isNotBlank() || subject.isNotBlank() || body.isNotBlank() || pending.isNotEmpty() || inline.isNotEmpty()
     val requestClose = { if (hasContent) confirmClose = true else { onDiscard(); onClose() } }
     androidx.compose.runtime.LaunchedEffect(closeSignal) { if (closeSignal != startSignal) requestClose() }
     if (confirmClose) {
@@ -183,6 +195,7 @@ fun ComposePane(
                             com.foldmail.app.data.Draft(
                                 draftId ?: java.util.UUID.randomUUID().toString(), to, cc, bcc, subject, body,
                                 from?.id ?: accountId, initialReplyTo, System.currentTimeMillis(), pending.toList(),
+                                formattedHtml(), inline.toList(),
                             ),
                         )
                         confirmClose = false; onClose()
@@ -197,7 +210,15 @@ fun ComposePane(
             IconButton(onClick = { requestClose() }) { Icon(Icons.Filled.Close, contentDescription = "Zavrieť") }
             Text("Nový email", Modifier.padding(start = 4.dp).weight(1f), style = MaterialTheme.typography.titleMedium)
             AttachMenuButton(actions)
-            IconButton(enabled = canSend, onClick = { onSend(recipients, subject.trim(), body.trim(), pending.toList(), ccList, bccList, from?.id ?: accountId) }) {
+            IconButton(enabled = canSend, onClick = {
+                val plain = body.trim()
+                if (formatted || inline.isNotEmpty()) {
+                    val html = (if (formatted) rich.toHtml() else "<div style=\"white-space:pre-wrap\">" +
+                        plain.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "</div>") + inlineImagesHtml(inline)
+                    com.foldmail.app.data.RichBody.put(plain, com.foldmail.app.data.RichBody.Rich(html, inlineImageParts(inline)))
+                }
+                onSend(recipients, subject.trim(), plain, pending.toList(), ccList, bccList, from?.id ?: accountId)
+            }) {
                 Icon(
                     Icons.AutoMirrored.Filled.Send, contentDescription = "Odoslať",
                     tint = if (canSend) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -249,7 +270,12 @@ fun ComposePane(
             }
             BoxField(subject, { subject = it }, Modifier.fillMaxWidth(), placeholder = "Predmet", singleLine = true)
             PendingAttachments(pending, onRemove = { pending.remove(it) }, modifier = Modifier.padding(horizontal = 0.dp))
-            BoxField(body, { body = it }, Modifier.fillMaxWidth().heightIn(min = 220.dp), placeholder = "Správa")
+            FormatToolbar(
+                rich, editorFocus, onFormatted = { formatted = true },
+                onPickImage = { inline.addAll(pickInlineImages()) },
+            )
+            RichBodyField(rich, editorFocus, "Správa", Modifier.fillMaxWidth().heightIn(min = 220.dp))
+            InlineImagesStrip(inline, onRemove = { inline.remove(it) })
             Spacer(Modifier.height(12.dp))
         }
     }

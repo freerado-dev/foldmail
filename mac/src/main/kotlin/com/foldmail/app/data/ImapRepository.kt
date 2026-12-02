@@ -581,13 +581,17 @@ class ImapRepository private constructor(private val context: Context) {
                 fun altMultipart(s: Signature.Html): MimeMultipart {
                     val alt = MimeMultipart("alternative")
                     alt.addBodyPart(MimeBodyPart().apply { setText(body, "UTF-8") })
-                    val rel = MimeMultipart("related")
-                    rel.addBodyPart(MimeBodyPart().apply { setContent(s.html, "text/html; charset=UTF-8") })
-                    rel.addBodyPart(MimeBodyPart().apply {
-                        dataHandler = DataHandler(ByteArrayDataSource(s.photo, "image/jpeg"))
-                        setHeader("Content-ID", "<sigphoto>"); disposition = "inline"; fileName = "podpis.jpg"
-                    })
-                    alt.addBodyPart(MimeBodyPart().apply { setContent(rel) })
+                    if (s.images.isEmpty()) {
+                        alt.addBodyPart(MimeBodyPart().apply { setContent(s.html, "text/html; charset=UTF-8") })
+                    } else {
+                        val rel = MimeMultipart("related")
+                        rel.addBodyPart(MimeBodyPart().apply { setContent(s.html, "text/html; charset=UTF-8") })
+                        for (img in s.images) rel.addBodyPart(MimeBodyPart().apply {
+                            dataHandler = DataHandler(ByteArrayDataSource(img.bytes, img.mimeType))
+                            setHeader("Content-ID", "<${img.cid}>"); disposition = "inline"; fileName = MimeUtility.encodeText(img.name)
+                        })
+                        alt.addBodyPart(MimeBodyPart().apply { setContent(rel) })
+                    }
                     return alt
                 }
                 if (attachments.none { it.uri != null }) {
