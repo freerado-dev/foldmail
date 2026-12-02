@@ -21,14 +21,7 @@ object Notifier {
         tray?.let { return it }
         return try {
             if (!SystemTray.isSupported()) return null
-            val img = BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB).also { b ->
-                val g = b.createGraphics()
-                g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
-                g.color = java.awt.Color(0x0071E3); g.fillRoundRect(0, 4, 32, 24, 8, 8)
-                g.color = java.awt.Color.WHITE; g.stroke = java.awt.BasicStroke(2.5f)
-                g.drawLine(5, 10, 16, 19); g.drawLine(16, 19, 27, 10)
-                g.dispose()
-            }
+            val img = trayImage(lastUnread)
             val menu = java.awt.PopupMenu().apply {
                 add(java.awt.MenuItem("Otvoriť FoldMail").apply { addActionListener { onOpen?.invoke() } })
                 add(java.awt.MenuItem("Skontrolovať poštu").apply { addActionListener { onRefresh?.invoke() } })
@@ -36,7 +29,7 @@ object Notifier {
                 addSeparator()
                 add(java.awt.MenuItem("Ukončiť").apply { addActionListener { onQuit?.invoke() } })
             }
-            val t = TrayIcon(img, "FoldMail", menu).apply {
+            val t = TrayIcon(img, tooltip(lastUnread), menu).apply {
                 isImageAutoSize = true
                 addActionListener { onOpen?.invoke() }
             }
@@ -59,6 +52,35 @@ object Notifier {
         notifyNew(context, news)
     }
 
+    @Volatile private var lastUnread = 0
+
+    private fun tooltip(unread: Int) = if (unread > 0) "FoldMail – neprečítané: $unread" else "FoldMail"
+
+    /** Menu-bar icon: an envelope, with a red circle and the unread count when there is new mail. */
+    private fun trayImage(unread: Int): BufferedImage = BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB).also { b ->
+        val g = b.createGraphics()
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+        g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+        if (unread <= 0) {
+            g.color = java.awt.Color(0x0071E3); g.fillRoundRect(0, 4, 32, 24, 8, 8)
+            g.color = java.awt.Color.WHITE; g.stroke = java.awt.BasicStroke(2.5f)
+            g.drawLine(5, 10, 16, 19); g.drawLine(16, 19, 27, 10)
+        } else {
+            // Smaller envelope on the left, count badge bottom-right.
+            g.color = java.awt.Color(0x0071E3); g.fillRoundRect(0, 2, 24, 18, 6, 6)
+            g.color = java.awt.Color.WHITE; g.stroke = java.awt.BasicStroke(2f)
+            g.drawLine(4, 7, 12, 13); g.drawLine(12, 13, 20, 7)
+            val text = if (unread > 99) "99" else unread.toString()
+            val d = if (text.length > 1) 20 else 18
+            g.color = java.awt.Color(0xFF3B30); g.fillOval(32 - d, 32 - d, d, d)
+            g.color = java.awt.Color.WHITE
+            g.font = java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, if (text.length > 1) 12 else 14)
+            val fm = g.fontMetrics
+            g.drawString(text, 32 - d + (d - fm.stringWidth(text)) / 2, 32 - d + (d - fm.height) / 2 + fm.ascent)
+        }
+        g.dispose()
+    }
+
     /** Shows the menu-bar icon right away, so the app can be reopened or quit while its window is closed. */
     fun install() { trayIcon() }
 
@@ -68,6 +90,11 @@ object Notifier {
             if (!java.awt.Taskbar.isTaskbarSupported()) return
             val tb = java.awt.Taskbar.getTaskbar()
             if (tb.isSupported(java.awt.Taskbar.Feature.ICON_BADGE_NUMBER)) tb.setIconBadge(if (unread > 0) unread.toString() else null)
+        } catch (_: Throwable) {}
+        // Same count on the menu-bar icon.
+        lastUnread = unread
+        try {
+            tray?.let { t -> java.awt.EventQueue.invokeLater { t.image = trayImage(unread); t.toolTip = tooltip(unread) } }
         } catch (_: Throwable) {}
     }
 
@@ -79,13 +106,13 @@ object Notifier {
         if (!settings.notifications.value) return
         val preview = settings.notificationPreview.value
         playSound(soundByKey(settings.sound.value))
-        val t = trayIcon()
-        if (t == null) { fallback(mails.first().sender, if (mails.size > 1) "${mails.size} nových emailov" else mails.first().subject); return }
-        mails.take(3).forEach { m ->
-            t.displayMessage(m.sender, if (preview) m.subject else "Nový email", TrayIcon.MessageType.NONE)
-        }
-        if (mails.size > 3) t.displayMessage("FoldMail", "${mails.size} nových emailov", TrayIcon.MessageType.NONE)
+        // macOS Notification Centre via osascript: AWT tray banners don't show on recent macOS versions.
+        mails.take(3).forEach { m -> fallback(m.sender, if (preview) m.subject.ifBlank { "Nový email" } else "Nový email") }
+        if (mails.size > 3) fallback("FoldMail", "${mails.size} nových emailov")
     }
+
+    /** A plain banner, e.g. the result of "Skontrolovať poštu" from the menu bar. */
+    fun info(title: String, text: String) = fallback(title, text)
 
     private fun fallback(title: String, text: String) {
         try {

@@ -39,6 +39,7 @@ import com.foldmail.app.platform.Toasts
 import com.foldmail.app.ui.FoldMailApp
 import com.foldmail.designsystem.FoldMailTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -50,6 +51,7 @@ fun main() {
     System.setProperty("apple.laf.useScreenMenuBar", "true")
     application {
         val ctx = remember { Context() }
+        val appScope = androidx.compose.runtime.rememberCoroutineScope()
         val vm = remember { MailViewModel(ctx) }
         val settings = remember { AppSettings.get(ctx) }
         val winPrefs = remember { ctx.getSharedPreferences("window") }
@@ -74,7 +76,15 @@ fun main() {
         LaunchedEffect(Unit) {
             Notifier.onOpen = { show(); NavSignal.goHome.value++ }
             Notifier.onQuit = ::quit
-            Notifier.onRefresh = { vm.refresh() }
+            Notifier.onRefresh = {
+                vm.refresh()
+                // Feedback for the menu-bar item: new mail arrives as its own notifications.
+                appScope.launch {
+                    delay(8000)
+                    val n = vm.state.value.totalUnread
+                    Notifier.info("FoldMail", if (n > 0) "Pošta skontrolovaná · neprečítané: $n" else "Pošta skontrolovaná · nič nové")
+                }
+            }
             Notifier.onCompose = { show(); NavSignal.pending.value = "compose" }
             Notifier.install()
             try {
@@ -116,6 +126,8 @@ fun main() {
         ) {
             LaunchedEffect(raise) {
                 if (raise > 0) {
+                    // Clicking the menu-bar icon doesn't activate the app, so the window would stay behind others.
+                    try { java.awt.Desktop.getDesktop().requestForeground(true) } catch (_: Throwable) {}
                     window.isMinimized = false
                     window.toFront()
                     window.requestFocus()
