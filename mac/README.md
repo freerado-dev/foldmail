@@ -11,6 +11,15 @@ cd mac
 ./gradlew packageDmg     # DMG v build/compose/binaries/main/dmg/
 ```
 
+## Aktualizácia jedným príkazom
+
+Raz v Termináli:
+```
+echo "alias foldmail-update='curl -fsSL https://raw.githubusercontent.com/freerado-dev/foldmail/main/mac/update.sh | bash'" >> ~/.zshrc
+source ~/.zshrc
+```
+Potom vždy stačí `foldmail-update`: stiahne najnovšiu verziu, postaví ju, nahradí FoldMail v Aplikáciách a spustí ho.
+
 ## Čo je navyše oproti Androidu (Mac)
 
 - **Červené tlačidlo okno len skryje**, appka beží ďalej v lište (ikona obálky hore), kontroluje poštu
