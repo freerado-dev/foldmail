@@ -325,9 +325,11 @@ class ImapRepository private constructor(private val context: Context) {
     }
 
     private fun removeMissing(acc: Account, tag: String, keep: Set<String>, minUid: Long) {
+        val pinnedIds = pinned()
         cache.keys.filter { it.startsWith("${acc.id}:$tag") }.forEach { key ->
             val uid = key.substringAfter(':').drop(1).toLongOrNull() ?: return@forEach
-            if (key !in keep && uid >= minUid) dropLocal(acc.id, key.substringAfter(':'))
+            // Mail in FoldMail's own trash stays here even though it left the server folder.
+            if (key !in keep && uid >= minUid && cache[key]?.email?.localId !in pinnedIds) dropLocal(acc.id, key.substringAfter(':'))
         }
     }
 
@@ -458,6 +460,81 @@ class ImapRepository private constructor(private val context: Context) {
         }
     }
 
+
+    /** FoldMail's own trash (ids kept in the app's flags): their local copy stays even after they left the server listing. */
+    private fun pinned(): Set<Long> =
+        context.getSharedPreferences("foldmail_flags", Context.MODE_PRIVATE).getStringSet("trashed", emptySet()).orEmpty()
+            .mapNotNull { it.toLongOrNull() }.toSet()
+
+    /**
+     * Moving to FoldMail's trash moves the mail to the server's Trash folder too (IMAP), so other devices
+     * stop showing it. The copy here stays in FoldMail's trash. POP3 has no trash: nothing to do there.
+     */
+    fun trashOnServer(localIds: Collection<Long>) {
+        val mine = localIds.mapNotNull { id -> index[id] }
+        if (mine.isEmpty()) return
+        scope.launch {
+            for ((accountId, group) in mine.groupBy { it.first }) {
+                val cfg = configs[accountId] ?: continue
+                if (cfg.protocol == "pop3") continue
+                try {
+                    val st = openStore(cfg)
+                    try {
+                        val trash = findFolder(st, "\\Trash", TRASH_NAMES) ?: continue
+                        for ((tag, gids) in group.map { it.second }.groupBy { it.take(1) }) {
+                            val f = (if (tag == "i") st.getFolder("INBOX") else findFolder(st, "\\Sent", SENT_NAMES)) as? IMAPFolder ?: continue
+                            if (f.fullName == trash.fullName) continue
+                            f.open(MailFolder.READ_WRITE)
+                            try {
+                                for (g in gids) {
+                                    val msg = f.getMessageByUID(g.drop(1).toLong()) ?: continue
+                                    f.copyMessages(arrayOf(msg), trash)
+                                    msg.setFlag(Flags.Flag.DELETED, true)
+                                }
+                            } finally { f.close(true) }
+                        }
+                    } finally { try { st.close() } catch (_: Exception) {} }
+                } catch (e: Exception) {
+                    status.value = SyncStatus(false, "Presun do koša na serveri zlyhal: ${e.message ?: e.javaClass.simpleName}")
+                }
+            }
+        }
+    }
+
+    /** Back from the trash (undo, restore): moved from the server's Trash to the Inbox again. */
+    fun restoreFromServerTrash(localIds: Collection<Long>) {
+        val mine = localIds.mapNotNull { id -> index[id]?.let { ag -> Triple(ag.first, ag.second, cache["${ag.first}:${ag.second}"]?.email?.messageId) } }
+            .filter { it.second.startsWith("i") && it.third != null }
+        if (mine.isEmpty()) return
+        scope.launch {
+            for ((accountId, group) in mine.groupBy { it.first }) {
+                val cfg = configs[accountId] ?: continue
+                if (cfg.protocol == "pop3") continue
+                try {
+                    val st = openStore(cfg)
+                    try {
+                        val trash = findFolder(st, "\\Trash", TRASH_NAMES) as? IMAPFolder ?: continue
+                        val inbox = st.getFolder("INBOX")
+                        trash.open(MailFolder.READ_WRITE)
+                        try {
+                            for ((_, gid, mid) in group) {
+                                val found = trash.search(javax.mail.search.MessageIDTerm(mid))
+                                if (found.isEmpty()) continue
+                                trash.copyMessages(found, inbox)
+                                found.forEach { it.setFlag(Flags.Flag.DELETED, true) }
+                                // The Inbox copy gets a new id; the next sync brings it back.
+                                dropLocal(accountId, gid)
+                            }
+                        } finally { trash.close(true) }
+                    } finally { try { st.close() } catch (_: Exception) {} }
+                } catch (e: Exception) {
+                    status.value = SyncStatus(false, "Obnovenie z koša na serveri zlyhalo: ${e.message ?: e.javaClass.simpleName}")
+                }
+            }
+            sync()
+        }
+    }
+
     /** Trash removes the mail here and on the server. */
     fun moveMessages(localIds: Collection<Long>, folder: Folder) {
         if (folder != Folder.Trash) return
@@ -465,6 +542,8 @@ class ImapRepository private constructor(private val context: Context) {
         if (mine.isEmpty()) return
         val gone = mine.map { it.first }.toSet()
         items.update { list -> list.filter { it.email.localId !in gone } }
+        // Message-IDs, to find copies that were already moved to the server's Trash.
+        val mids = mine.associate { it.second to cache["${it.second.first}:${it.second.second}"]?.email?.messageId }
         scope.launch {
             val removed = mine.map { it.second }
             removed.forEach { (acc, gid) -> dropLocal(acc, gid) }
@@ -494,6 +573,14 @@ class ImapRepository private constructor(private val context: Context) {
                                         msg.setFlag(Flags.Flag.DELETED, true)
                                     }
                                 } finally { f.close(true) }
+                            }
+                            // Deleting for good from FoldMail's trash: remove the copy in the server's Trash as well.
+                            val inTrash = group.mapNotNull { mids[it] }
+                            if (trash != null && inTrash.isNotEmpty()) {
+                                trash.open(MailFolder.READ_WRITE)
+                                try {
+                                    for (mid in inTrash) trash.search(javax.mail.search.MessageIDTerm(mid)).forEach { it.setFlag(Flags.Flag.DELETED, true) }
+                                } finally { trash.close(true) }
                             }
                         }
                     } finally { try { st.close() } catch (_: Exception) {} }

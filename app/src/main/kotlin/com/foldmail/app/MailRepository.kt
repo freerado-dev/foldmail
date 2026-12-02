@@ -76,6 +76,10 @@ interface MailRepository {
     fun markRead(localIds: Collection<Long>)
     /** Trash removes the messages for real (on the Gmail server too); other folders are local only. */
     fun moveMessages(localIds: Collection<Long>, folder: Folder)
+    /** Moving into FoldMail's trash: the mail goes to the server's trash too, so other devices stop showing it. */
+    fun trashOnServer(localIds: Collection<Long>) {}
+    /** Leaving FoldMail's trash (undo, restore): back out of the server's trash. */
+    fun restoreFromServerTrash(localIds: Collection<Long>) {}
     /** Downloads a Gmail attachment to the cache; null when it is not downloadable. */
     suspend fun fetchAttachment(localId: Long, attachment: Attachment): Attachment? = null
     /** HTML of the message with cid: images replaced by real data. */

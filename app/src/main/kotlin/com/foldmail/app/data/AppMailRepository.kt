@@ -69,6 +69,18 @@ class AppMailRepository(context: Context) : MailRepository {
         imap.moveMessages(localIds.filter { imap.owns(it) }, folder)
     }
 
+    override fun trashOnServer(localIds: Collection<Long>) {
+        if (!real) return
+        gmail.trashOnServer(localIds.filter { !imap.owns(it) })
+        imap.trashOnServer(localIds.filter { imap.owns(it) })
+    }
+
+    override fun restoreFromServerTrash(localIds: Collection<Long>) {
+        if (!real) return
+        gmail.restoreFromServerTrash(localIds.filter { !imap.owns(it) })
+        imap.restoreFromServerTrash(localIds.filter { imap.owns(it) })
+    }
+
     override suspend fun fetchAttachment(localId: Long, attachment: Attachment) =
         if (imap.owns(localId)) imap.fetchAttachment(localId, attachment) else if (real) gmail.fetchAttachment(localId, attachment) else null
 

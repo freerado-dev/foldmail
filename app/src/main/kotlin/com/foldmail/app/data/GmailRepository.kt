@@ -222,9 +222,11 @@ class GmailRepository private constructor(private val context: Context) {
         } catch (_: Exception) {
             // keep the old state; the next sync tries again
         }
-        // Forget messages that disappeared on the server (deleted elsewhere, moved to spam or trash).
+        // Forget messages that disappeared on the server (deleted elsewhere, moved to spam or trash),
+        // except those in FoldMail's own trash on this device: they stay until deleted here for good.
         val keep = ids.mapTo(HashSet()) { prefix + it }
-        cache.keys.filter { it.startsWith(prefix) && it !in keep }.forEach {
+        val pinnedIds = pinned()
+        cache.keys.filter { it.startsWith(prefix) && it !in keep && cache[it]?.email?.localId !in pinnedIds }.forEach {
             cache.remove(it)?.let { old -> gone += old.email.localId }
             store.delete(account.id, it.substringAfter(':'))
         }
@@ -271,6 +273,35 @@ class GmailRepository private constructor(private val context: Context) {
             }
         }
     }
+
+    /**
+     * Moving to FoldMail's trash also moves the mail to the Gmail trash, so other devices (FoldMail on the
+     * phone or Mac, Gmail web) stop showing it. The copy here stays in FoldMail's trash.
+     */
+    fun trashOnServer(localIds: Collection<Long>) = serverCall(localIds) { token, gmailId -> GmailApi.trash(token, gmailId) }
+
+    /** Back from the trash (undo, restore): out of the Gmail trash too. */
+    fun restoreFromServerTrash(localIds: Collection<Long>) = serverCall(localIds) { token, gmailId -> GmailApi.untrash(token, gmailId) }
+
+    private fun serverCall(localIds: Collection<Long>, call: (String, String) -> Unit) {
+        if (localIds.isEmpty()) return
+        scope.launch {
+            for (id in localIds) {
+                val (accountId, gmailId, _) = gmailIds[id] ?: continue
+                val account = accounts.value.firstOrNull { it.id == accountId } ?: continue
+                try {
+                    call(GoogleAuth.accessToken(context, account.email), gmailId)
+                } catch (e: Exception) {
+                    status.value = SyncStatus(false, "Zmena v Gmaile zlyhala: ${e.message ?: e.javaClass.simpleName}")
+                }
+            }
+        }
+    }
+
+    /** FoldMail's own trash (ids kept in the app's flags): their local copy stays even after they left the server listing. */
+    private fun pinned(): Set<Long> =
+        context.getSharedPreferences("foldmail_flags", Context.MODE_PRIVATE).getStringSet("trashed", emptySet()).orEmpty()
+            .mapNotNull { it.toLongOrNull() }.toSet()
 
     /** Trash = delete for real: removes from the list now and from Gmail in the background. */
     fun moveMessages(localIds: Collection<Long>, folder: com.foldmail.app.Folder) {
