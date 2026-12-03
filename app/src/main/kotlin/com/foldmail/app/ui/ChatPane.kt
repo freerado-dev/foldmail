@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -233,6 +234,10 @@ fun ChatPane(
                         isNew = m.localId in newIds,
                         starred = m.localId in ui.flags.starredMsgs,
                         onStar = { onToggleStar(m.localId) },
+                        onDelete = {
+                            onAction(MessageAction.Delete, m)
+                            if (selectedId == m.localId) selectedId = null
+                        },
                         selected = selectedId == m.localId,
                         onClick = { selectedId = if (selectedId == m.localId) null else m.localId },
                     )
@@ -264,6 +269,7 @@ private fun MessageRow(
     isNew: Boolean,
     starred: Boolean,
     onStar: () -> Unit,
+    onDelete: () -> Unit,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -307,6 +313,13 @@ private fun MessageRow(
                         m.subject.ifBlank { "(bez predmetu)" },
                         Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                    )
+                    // Quick delete of this one message (to the trash, with undo).
+                    androidx.compose.material3.Icon(
+                        Icons.Outlined.Delete,
+                        contentDescription = "Vymazať správu",
+                        tint = inkSub,
+                        modifier = Modifier.padding(start = 8.dp).size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onDelete),
                     )
                     Text(
                         formatChatStamp(m.sentAtMillis).substringAfterLast(", "),
