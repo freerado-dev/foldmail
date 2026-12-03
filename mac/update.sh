@@ -17,7 +17,8 @@ trap 'rm -rf "$WORK"' EXIT
 echo "▸ Sťahujem najnovšiu verziu ($BRANCH)…"
 curl -fsSL "https://github.com/freerado-dev/foldmail/archive/refs/heads/$BRANCH.zip" -o "$WORK/src.zip"
 unzip -q "$WORK/src.zip" -d "$WORK"
-SRC="$(find "$WORK" -maxdepth 1 -type d -name 'foldmail-*' | head -1)"
+SRC="$(find "$WORK" -mindepth 1 -maxdepth 1 -type d -name 'foldmail-*' | head -1)"
+[ -d "$SRC/mac" ] || { echo "✗ V stiahnutom ZIP-e chýba priečinok mac"; exit 1; }
 
 echo "▸ Staviam appku (prvýkrát to trvá dlhšie)…"
 cd "$SRC/mac"
