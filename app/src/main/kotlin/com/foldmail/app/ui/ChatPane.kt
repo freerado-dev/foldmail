@@ -314,23 +314,23 @@ private fun MessageRow(
                         Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                     )
-                    // Quick delete of this one message (to the trash, with undo).
                     androidx.compose.material3.Icon(
-                        Icons.Outlined.Delete,
-                        contentDescription = "Vymazať správu",
-                        tint = inkSub,
-                        modifier = Modifier.padding(start = 8.dp).size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onDelete),
+                        if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                        contentDescription = "Obľúbené",
+                        tint = if (starred) Color(0xFFFFB300) else inkSub,
+                        modifier = Modifier.padding(start = 8.dp).size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onStar),
                     )
                     Text(
                         formatChatStamp(m.sentAtMillis).substringAfterLast(", "),
                         Modifier.padding(start = 8.dp),
                         style = MaterialTheme.typography.labelSmall, color = inkSub,
                     )
+                    // Quick delete of this one message (to the trash, with undo).
                     androidx.compose.material3.Icon(
-                        if (starred) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                        contentDescription = "Obľúbené",
-                        tint = if (starred) Color(0xFFFFB300) else inkSub,
-                        modifier = Modifier.padding(start = 6.dp).size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onStar),
+                        Icons.Outlined.Delete,
+                        contentDescription = "Vymazať správu",
+                        tint = inkSub,
+                        modifier = Modifier.padding(start = 6.dp).size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onDelete),
                     )
                 }
                 if (preview.isNotEmpty()) {
