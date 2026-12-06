@@ -16,24 +16,26 @@ class NeedsConsentException : Exception("Google vyžaduje znova udeliť povoleni
 /** Gets Gmail access tokens through Google Play services (no client secret needed on Android). */
 object GoogleAuth {
     const val GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.modify"
+    /** Only files FoldMail itself creates on Drive (the morning digest); nothing else on Drive is visible to the app. */
+    const val DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 
-    private fun request(email: String?): AuthorizationRequest {
-        val b = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(GMAIL_SCOPE)))
+    private fun request(email: String?, scope: String): AuthorizationRequest {
+        val b = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(scope)))
         if (email != null) b.setAccount(android.accounts.Account(email, "com.google"))
         return b.build()
     }
 
     /** May return a result that [AuthorizationResult.hasResolution] – the caller then shows the consent screen. */
-    suspend fun authorize(context: Context, email: String?): AuthorizationResult =
-        Identity.getAuthorizationClient(context).authorize(request(email)).await()
+    suspend fun authorize(context: Context, email: String?, scope: String = GMAIL_SCOPE): AuthorizationResult =
+        Identity.getAuthorizationClient(context).authorize(request(email, scope)).await()
 
     fun tokenFromIntent(context: Context, data: Intent?): String =
         Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data).accessToken
             ?: throw IllegalStateException("Google nevrátil prístupový token")
 
     /** Silent token for an already authorised account. */
-    suspend fun accessToken(context: Context, email: String): String {
-        val r = authorize(context, email)
+    suspend fun accessToken(context: Context, email: String, scope: String = GMAIL_SCOPE): String {
+        val r = authorize(context, email, scope)
         if (r.hasResolution()) throw NeedsConsentException()
         return r.accessToken ?: throw IllegalStateException("Google nevrátil prístupový token")
     }

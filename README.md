@@ -52,6 +52,16 @@ len OAuth klienta typu **Android**:
      (fixný debug kľúč `app/debug.keystore`, takže SHA-1 je pri každom builde rovnaký)
 4. V aplikácii: potiahnuť doprava → **Pridať Google účet**.
 
+## Ranný súhrn pre Claude (Google Drive)
+
+Nastavenia → **Ranný súhrn pre Claude** → *Pripojiť Google Drive*. Každé ráno (predvolene 7:55) apka
+zosynchronizuje všetky účty (Gmail aj IMAP/POP3) a prepíše na Drive jeden Google dokument
+„FoldMail – ranný súhrn“ (na čo treba odpovedať, neprečítané, na čo čakám ja, vybavené, newslettery).
+Ranný prehľad v Claude si ho prečíta cez konektor Google Drive.
+
+Jednorazovo treba v tom istom Google Cloud projekte: *APIs & Services → Library* → zapnúť **Google Drive API**.
+Scope je `drive.file` (apka vidí len súbor, ktorý sama vytvorila), na consent screene ho netreba pridávať zvlášť.
+
 Debug kľúč je verejný v repozitári, použite ho len na testovanie. Vlastný kľúč na vydanie vygenerujte zvlášť.
 Aplikácia stiahne posledných 40 správ z Doručených a 40 z Odoslaných, odosiela a označuje prečítané cez Gmail API.
 Archív/Kôš/Pripnúť… zatiaľ ostávajú len lokálne (nemenia Gmail).

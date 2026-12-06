@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, accounts: List<com.foldmail.app.Account> = emptyList()) {
@@ -141,6 +142,9 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, accounts: 
                     if (notifications) MailSyncWorker.schedule(context, true, m)
                 }
             }
+
+            HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.surfaceVariant)
+            MorningDigestSection()
 
             HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.surfaceVariant)
             Header("Upozornenia")
@@ -247,6 +251,85 @@ private fun AccountPhotoRow(name: String, email: String) {
         }
         if (com.foldmail.app.data.AvatarImages.hasCustom(context, email)) {
             androidx.compose.material3.TextButton(onClick = { com.foldmail.app.data.AvatarImages.removeCustom(context, email) }) { Text("Odstrániť") }
+        }
+    }
+}
+
+/** "Ranný súhrn pre Claude": a daily Google Doc on Drive with what needs attention in all mailboxes. */
+@Composable
+private fun MorningDigestSection() {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    remember(context) { com.foldmail.app.data.MorningDigest.load(context) }
+    val digest = com.foldmail.app.data.MorningDigest
+    val account by digest.account.collectAsState()
+    val status by digest.status.collectAsState()
+    val hour by digest.hour.collectAsState()
+    val minute by digest.minute.collectAsState()
+    var pending by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    fun toast(t: String) = android.widget.Toast.makeText(context, t, android.widget.Toast.LENGTH_LONG).show()
+
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        val email = pending
+        if (r.resultCode == android.app.Activity.RESULT_OK && email != null) {
+            digest.setAccount(context, email); digest.runNow(context)
+        } else toast("Prístup k Google Drive nebol povolený")
+        pending = null
+    }
+    fun authorize(email: String) {
+        pending = email
+        scope.launch {
+            try {
+                val r = com.foldmail.app.data.GoogleAuth.authorize(context, email, com.foldmail.app.data.GoogleAuth.DRIVE_FILE_SCOPE)
+                val pi = r.pendingIntent
+                if (r.hasResolution() && pi != null) {
+                    consent.launch(androidx.activity.result.IntentSenderRequest.Builder(pi.intentSender).build())
+                } else {
+                    digest.setAccount(context, email); digest.runNow(context); pending = null
+                }
+            } catch (e: Exception) {
+                toast("Pripojenie zlyhalo: ${e.message ?: e.javaClass.simpleName}")
+            }
+        }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)?.let { authorize(it) }
+    }
+
+    Header("Ranný súhrn pre Claude")
+    Text(
+        "Každé ráno prejde všetky účty a uloží na tvoj Google Drive dokument „${com.foldmail.app.data.MorningDigest.FILE_NAME}“: " +
+            "na čo treba odpovedať, neprečítané, na čo čakáš ty. Claude z neho spraví ranný prehľad. " +
+            "Apka vidí na Drive len tento jeden súbor; heslá k účtom z telefónu neodchádzajú.",
+        Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (account == null) {
+        androidx.compose.material3.OutlinedButton(
+            onClick = {
+                try {
+                    picker.launch(
+                        com.google.android.gms.common.AccountPicker.newChooseAccountIntent(
+                            com.google.android.gms.common.AccountPicker.AccountChooserOptions.Builder()
+                                .setAllowableAccountsTypes(listOf("com.google")).setAlwaysShowAccountPicker(true).build(),
+                        ),
+                    )
+                } catch (e: Exception) { toast("Výber účtu zlyhal: ${e.message ?: e.javaClass.simpleName}") }
+            },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        ) { Text("Pripojiť Google Drive") }
+    } else {
+        Text("Google Drive: $account", Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        listOf(7 to 0, 7 to 30, 7 to 55, 8 to 15).forEach { (h, m) ->
+            ChoiceRow("Každý deň o $h:${m.toString().padStart(2, '0')}", selected = hour == h && minute == m) { digest.setTime(context, h, m) }
+        }
+        if (status.isNotEmpty()) {
+            Text(status, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall,
+                color = if (status.startsWith("Chyba")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+            androidx.compose.material3.TextButton(onClick = { digest.runNow(context) }) { Text("Odoslať teraz") }
+            androidx.compose.material3.TextButton(onClick = { digest.setAccount(context, null); digest.record(context, "") }) { Text("Vypnúť") }
         }
     }
 }

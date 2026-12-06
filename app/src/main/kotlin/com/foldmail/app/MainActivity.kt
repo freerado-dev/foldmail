@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) NavSignal.route(intent)
         val settings = AppSettings.get(this)
         MailSyncWorker.schedule(this, settings.notifications.value)
+        com.foldmail.app.data.MorningDigest.schedule(this)
         // Android 13+ shows no notifications until the user allows them; ask once at start.
         if (settings.notifications.value && android.os.Build.VERSION.SDK_INT >= 33 && !com.foldmail.app.data.Notifier.hasPermission(this)) {
             registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
