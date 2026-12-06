@@ -171,6 +171,12 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, accounts: 
 
             HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.surfaceVariant)
             Header("Upozornenia")
+            val viaScript by settings.notifyViaScript.collectAsState()
+            SwitchRow(
+                "Upozornenia cez Script Editor",
+                "Zapni, ak sa upozornenia FoldMail nezobrazujú. Vždy sa ukážu, ale klik na ne otvorí Script Editor namiesto FoldMail.",
+                viaScript,
+            ) { settings.setNotifyViaScript(it) }
             SwitchRow("Ukázať náhľad správy v upozornení", "Vypnuté: upozornenie len oznámi nový email, bez odosielateľa a textu na zamknutej obrazovke.", preview) { settings.setNotificationPreview(it) }
             Row(
                 Modifier.fillMaxWidth().clickable { setNotifications(!notifications) }.padding(horizontal = 16.dp, vertical = 8.dp),
