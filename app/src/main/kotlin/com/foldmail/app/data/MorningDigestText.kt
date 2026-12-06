@@ -4,6 +4,7 @@ import com.foldmail.app.Account
 import com.foldmail.app.MailItem
 import com.foldmail.app.nameOf
 import com.foldmail.domain.model.EmailMessage
+import com.foldmail.domain.model.normalizeAddress
 import com.foldmail.domain.threading.PersonConversation
 import com.foldmail.domain.threading.QuoteSplitter
 import java.time.Instant
@@ -19,16 +20,27 @@ object MorningDigestText {
     private const val DAY = 24 * HOUR
 
     private val automatic = Regex(
-        "no-?reply|do-?not-?reply|newsletter|notifications?@|notify@|mailer-daemon|news@|info@|marketing|bounce|automat",
+        "no-?reply|do-?not-?reply|newsletter|notifications?@|notify@|mailer-daemon|news@|info@|marketing|bounce|automat|" +
+            "e-?shop@|shop@|obchod@|sales@|promo|akcie@|akce@|offers?@|deals?@|hello@",
         RegexOption.IGNORE_CASE,
     )
+    private val unsubscribe = Regex(
+        "unsubscribe|odhl[aá]s|newsletter|view (this )?(email|e-mail) in (your )?browser|zobrazit v prohlížeči|zobraziť v prehliadači",
+        RegexOption.IGNORE_CASE,
+    )
+    /** Invisible padding characters that marketing mails put after the preview text. */
+    private val padding = Regex("[\\u200c\\u200b\\u034f\\u00ad\\u2007\\ufeff]")
 
     fun isAutomatic(address: String): Boolean = automatic.containsMatchIn(address)
+
+    /** Newsletter-like body: an unsubscribe link or a run of invisible preview padding. */
+    fun looksLikeMarketing(body: String): Boolean =
+        unsubscribe.containsMatchIn(body) || padding.findAll(body.take(4000)).take(5).count() >= 5
 
     /** The sender's own new words: quoted history and blank lines dropped, squeezed to one line. */
     fun snippet(body: String, max: Int = 220): String =
         QuoteSplitter.split(body.take(6000)).fresh.lineSequence().map { it.trim() }
-            .filter { it.isNotEmpty() && !it.startsWith(">") }.joinToString(" ").replace(Regex("\\s+"), " ").take(max)
+            .filter { it.isNotEmpty() && !it.startsWith(">") }.joinToString(" ").replace(padding, "").replace(Regex("\\s+"), " ").trim().take(max)
 
     fun build(
         conversations: List<PersonConversation>,
@@ -57,8 +69,15 @@ object MorningDigestText {
             if (s.isNotEmpty()) append("\n  Text: ").append(s)
         }
 
-        val human = conversations.filter { c -> c.participants.none(::isAutomatic) }
-        val auto = conversations.filter { c -> c.participants.any(::isAutomatic) }
+        val own = accounts.map { normalizeAddress(it.email) }.toSet()
+        // Mail between my own accounts (or to myself): notes, nobody waits for an answer.
+        val selfNotes = conversations.filter { c -> c.participants.isEmpty() || c.participants.all { it in own } }
+        val others = conversations - selfNotes.toSet()
+        fun isAuto(c: PersonConversation): Boolean =
+            c.participants.any(::isAutomatic) ||
+                c.messages.lastOrNull { !it.isOutgoing }?.let { looksLikeMarketing(bodies[it.localId].orEmpty()) } == true
+        val auto = others.filter(::isAuto)
+        val human = others - auto.toSet()
 
         // Someone wrote last, recently, and asked something (or it is still unread) -> they likely wait for me.
         val awaitingMe = human.filter { c ->
@@ -102,6 +121,11 @@ object MorningDigestText {
             answered.take(10).forEach { c ->
                 appendLine("- [${accountName[c.last.accountId] ?: c.last.accountAddress}] ${who(c)} · ${c.last.subject.ifBlank { "(bez predmetu)" }} · odpovedal som ${ago(c.last.sentAtMillis)}")
             }
+            appendLine()
+            val notes = selfNotes.filter { now - it.last.sentAtMillis <= 2 * DAY }
+            appendLine("## Poznámky pre seba – medzi mojimi účtami (${notes.size})")
+            if (notes.isEmpty()) appendLine("- nič")
+            notes.take(8).forEach { appendLine(line(it, it.last)) }
             appendLine()
             appendLine("## Automatické správy a newslettery: ${autoUnread.sumOf { it.unreadCount }} neprečítaných")
             autoUnread.take(8).forEach { c -> appendLine("- ${who(c)} · ${c.last.subject.ifBlank { "(bez predmetu)" }}") }

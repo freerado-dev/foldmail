@@ -51,4 +51,25 @@ class MorningDigestTextTest {
         val later = ZonedDateTime.of(2026, 12, 7, 9, 0, 0, 0, zone)
         assertEquals((22 * 60 + 55) * 60_000L, MorningDigest.delayToNext(later, 7, 55))
     }
+
+    @Test fun marketingBodiesAreRecognised() {
+        assertTrue(MorningDigestText.looksLikeMarketing("Za 799 Kč?" + "\u200c ".repeat(20)))
+        assertTrue(MorningDigestText.looksLikeMarketing("Akcia! Ak nechcete dostávať, kliknite Odhlásiť"))
+        assertFalse(MorningDigestText.looksLikeMarketing("Ahoj, pošleš mi faktúru? Odberateľ je firma Alfa."))
+        assertTrue(MorningDigestText.isAutomatic("eshop@cubenest.cz"))
+    }
+
+    @Test fun mailBetweenOwnAccountsIsANoteNotAReplyRequest() {
+        val a = Account(1, "A", "rado@gmail.com", 0)
+        val b = Account(2, "B", "rado@firma.sk", 0)
+        val m = com.foldmail.domain.model.EmailMessage(
+            localId = 1, accountId = 1, messageId = "<x>", inReplyTo = null, references = emptyList(),
+            subject = "dolezita sprava", sentAtMillis = now - 60_000, accountAddress = "rado@gmail.com",
+            from = "rado@firma.sk", to = listOf("rado@gmail.com"), isRead = false,
+        )
+        val d = MorningDigestText.build(PersonConversations.build(listOf(m)), mapOf(1L to "pozri kalendar?"), emptyMap(),
+            listOf(a, b), emptyList(), now, zone)
+        assertTrue(d.substringAfter("## Čakajú na moju odpoveď").substringBefore("##").contains("- nič"))
+        assertTrue(d.substringAfter("## Poznámky pre seba").contains("dolezita sprava"))
+    }
 }
