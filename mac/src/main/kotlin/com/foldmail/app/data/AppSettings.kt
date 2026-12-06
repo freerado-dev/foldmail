@@ -34,6 +34,9 @@ class AppSettings private constructor(context: Context) {
     val remoteImages = MutableStateFlow(prefs.getBoolean("remoteImages", true))
     val syncMinutes = MutableStateFlow(prefs.getInt("syncMinutes", 15))
 
+    /** Mac: banners through Script Editor (osascript) instead of FoldMail's own menu-bar icon. */
+    val notifyViaScript = MutableStateFlow(prefs.getBoolean("notifyViaScript", false))
+    fun setNotifyViaScript(v: Boolean) { prefs.edit().putBoolean("notifyViaScript", v).apply(); notifyViaScript.value = v }
     fun setNotificationPreview(v: Boolean) { prefs.edit().putBoolean("notifPreview", v).apply(); notificationPreview.value = v }
     fun setRemoteImages(v: Boolean) { prefs.edit().putBoolean("remoteImages", v).apply(); remoteImages.value = v }
     fun setSyncMinutes(v: Int) { prefs.edit().putInt("syncMinutes", v).apply(); syncMinutes.value = v }

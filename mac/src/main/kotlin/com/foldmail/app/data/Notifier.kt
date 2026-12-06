@@ -103,16 +103,25 @@ object Notifier {
     fun notifyNew(context: Context, mails: List<NewMail>) {
         if (mails.isEmpty()) return
         val settings = AppSettings.get(context)
+        settingsRef = settings
         if (!settings.notifications.value) return
         val preview = settings.notificationPreview.value
         playSound(soundByKey(settings.sound.value))
-        // macOS Notification Centre via osascript: AWT tray banners don't show on recent macOS versions.
-        mails.take(3).forEach { m -> fallback(m.sender, if (preview) m.subject.ifBlank { "Nový email" } else "Nový email") }
-        if (mails.size > 3) fallback("FoldMail", "${mails.size} nových emailov")
+        val lines = mails.take(3).map { m -> m.sender to (if (preview) m.subject.ifBlank { "Nový email" } else "Nový email") } +
+            (if (mails.size > 3) listOf("FoldMail" to "${mails.size} nových emailov") else emptyList())
+        // Default: banners from FoldMail's menu-bar icon, so they carry FoldMail's name and a click opens the app.
+        // Backup (Settings): through Script Editor, which always shows but opens Script Editor when clicked.
+        val t = if (settings.notifyViaScript.value) null else trayIcon()
+        if (t == null) lines.forEach { (title, text) -> fallback(title, text) }
+        else lines.forEach { (title, text) -> t.displayMessage(title, text, TrayIcon.MessageType.NONE) }
     }
 
     /** A plain banner, e.g. the result of "Skontrolovať poštu" from the menu bar. */
-    fun info(title: String, text: String) = fallback(title, text)
+    fun info(title: String, text: String) {
+        val t = if (settingsRef?.notifyViaScript?.value == true) null else trayIcon()
+        if (t == null) fallback(title, text) else t.displayMessage(title, text, TrayIcon.MessageType.NONE)
+    }
+    @Volatile private var settingsRef: AppSettings? = null
 
     private fun fallback(title: String, text: String) {
         try {
