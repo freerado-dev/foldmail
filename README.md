@@ -65,3 +65,7 @@ Scope je `drive.file` (apka vidí len súbor, ktorý sama vytvorila), na consent
 Debug kľúč je verejný v repozitári, použite ho len na testovanie. Vlastný kľúč na vydanie vygenerujte zvlášť.
 Aplikácia stiahne posledných 40 správ z Doručených a 40 z Odoslaných, odosiela a označuje prečítané cez Gmail API.
 Archív/Kôš/Pripnúť… zatiaľ ostávajú len lokálne (nemenia Gmail).
+
+## MCP konektor
+
+Priečinok `mcp/` – napojenie e-mailov na Claude a Grok. Návod v `mcp/README.md`.

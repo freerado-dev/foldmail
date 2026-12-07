@@ -3,6 +3,7 @@ on:
   push:
     paths-ignore:
       - 'mac/**'
+      - 'mcp/**'
       - '.github/workflows/mac.yml'
   workflow_dispatch:
 permissions:
