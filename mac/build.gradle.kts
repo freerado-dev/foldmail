@@ -39,14 +39,17 @@ dependencies {
     }
 }
 
+// One version for the Android and Mac apps: version.txt in the repository root.
+val appVersion = file("../version.txt").readText().trim()
+
 compose.desktop {
     application {
         mainClass = "com.foldmail.app.MainKt"
-        jvmArgs += listOf("-Xmx1g", "-Dapple.awt.application.appearance=system")
+        jvmArgs += listOf("-Xmx1g", "-Dapple.awt.application.appearance=system", "-Dfoldmail.version=$appVersion")
         nativeDistributions {
             targetFormats(TargetFormat.Dmg)
             packageName = "FoldMail"
-            packageVersion = "1.1.0"
+            packageVersion = appVersion
             description = "FoldMail – e-mail ako chat"
             includeAllModules = true
             macOS {
