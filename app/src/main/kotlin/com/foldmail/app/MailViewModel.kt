@@ -105,10 +105,10 @@ class MailViewModel(app: Application) : AndroidViewModel(app) {
                     .apply()
             }
         }
-        // Pull new mail once a minute while the app is alive (no-op without a real account).
+        // Pull new mail every 30 seconds while the app is alive (no-op without a real account).
         viewModelScope.launch {
             while (true) {
-                delay(60_000)
+                delay(30_000)
                 repo.refresh()
             }
         }

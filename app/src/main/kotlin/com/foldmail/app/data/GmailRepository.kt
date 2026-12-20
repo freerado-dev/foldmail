@@ -129,14 +129,20 @@ class GmailRepository private constructor(private val context: Context) {
     }
 
     @Volatile private var retries = 0
+    @Volatile private var lastFull = 0L
+    @Volatile private var backlog = false
 
-    private suspend fun runSync(maxFetch: Int = FETCH_PER_SYNC) {
+    /** A full pass (every id, deletions, history download) runs rarely; the minute-by-minute check only looks at the newest mail. */
+    private fun needFull() = backlog || lastFull == 0L || System.currentTimeMillis() - lastFull > FULL_EVERY_MS
+
+    private suspend fun runSync(maxFetch: Int = FETCH_PER_SYNC, full: Boolean = needFull()) {
         status.value = SyncStatus(syncing = true)
+        if (full) backlog = false
         val errors = ArrayList<String>()
         var offline = false
         for (account in accounts.value) {
             try {
-                syncAccount(account, maxFetch)
+                syncAccount(account, maxFetch, full)
             } catch (e: Exception) {
                 // No network yet (e.g. right after opening the app): no red banner, try again shortly.
                 if (isNetworkError(e)) offline = true else errors += "${account.email}: ${e.message ?: e.javaClass.simpleName}"
@@ -147,6 +153,7 @@ class GmailRepository private constructor(private val context: Context) {
             scope.launch { kotlinx.coroutines.delay(4_000L * retries); sync() }
         } else if (!offline) retries = 0
         if (errors.isEmpty() || cache.isNotEmpty()) items.value = cache.values.toList()
+        if (full && errors.isEmpty() && !offline) lastFull = System.currentTimeMillis()
         status.value = SyncStatus(false, errors.firstOrNull())
     }
 
@@ -154,15 +161,17 @@ class GmailRepository private constructor(private val context: Context) {
      * Brings the device up to date with Gmail: all received and sent mail (no spam, trash or drafts).
      * New mail is fetched first; the rest of the history is downloaded in portions of [maxFetch] per sync.
      */
-    private suspend fun syncAccount(account: Account, maxFetch: Int) {
+    private suspend fun syncAccount(account: Account, maxFetch: Int, full: Boolean) {
         val token = GoogleAuth.accessToken(context, account.email)
-        val ids = GmailApi.listAllIds(token)
+        val ids = if (full) GmailApi.listAllIds(token) else GmailApi.listIdsQuery(token, "-in:drafts", FAST_PAGE)
         val prefix = "${account.id}:"
         val hadCache = cache.keys.any { it.startsWith(prefix) }
         val fresh = ids.filter { !cache.containsKey(prefix + it) }.take(maxFetch)
         // The newest few are downloaded again to pick up read/unread changes.
-        val toFetch = (fresh + ids.take(REFRESH_NEWEST)).distinct()
-        val missingTotal = ids.count { !cache.containsKey(prefix + it) }
+        val toFetch = if (full) (fresh + ids.take(REFRESH_NEWEST)).distinct() else fresh
+        val missingTotal = if (full) ids.count { !cache.containsKey(prefix + it) } else fresh.size
+        // More to download than fits in one pass (first start, long offline): carry on with full passes.
+        if (if (full) missingTotal > fresh.size else fresh.size >= ids.size && ids.isNotEmpty()) backlog = true
         val gate = Semaphore(4)
         var failure: Exception? = null
         var done = 0
@@ -208,8 +217,9 @@ class GmailRepository private constructor(private val context: Context) {
         // brings every saved message in step, not only the newest few that were downloaded again.
         val gone = ArrayList<Long>()
         try {
-            val unread = GmailApi.listAllIdsQuery(token, "is:unread -in:drafts").toHashSet()
-            cache.entries.filter { it.key.startsWith(prefix) }.forEach { (key, cur) ->
+            val unread = (if (full) GmailApi.listAllIdsQuery(token, "is:unread -in:drafts") else GmailApi.listIdsQuery(token, "is:unread -in:drafts", 500)).toHashSet()
+            val newest = if (full) null else ids.toHashSet()
+            cache.entries.filter { it.key.startsWith(prefix) && (newest == null || it.key.substringAfter(':') in newest) }.forEach { (key, cur) ->
                 val gid = key.substringAfter(':')
                 val read = gid !in unread
                 if (cur.email.isRead != read) {
@@ -224,11 +234,13 @@ class GmailRepository private constructor(private val context: Context) {
         }
         // Forget messages that disappeared on the server (deleted elsewhere, moved to spam or trash),
         // except those in FoldMail's own trash on this device: they stay until deleted here for good.
-        val keep = ids.mapTo(HashSet()) { prefix + it }
-        val pinnedIds = pinned()
-        cache.keys.filter { it.startsWith(prefix) && it !in keep && cache[it]?.email?.localId !in pinnedIds }.forEach {
-            cache.remove(it)?.let { old -> gone += old.email.localId }
-            store.delete(account.id, it.substringAfter(':'))
+        if (full) {
+            val keep = ids.mapTo(HashSet()) { prefix + it }
+            val pinnedIds = pinned()
+            cache.keys.filter { it.startsWith(prefix) && it !in keep && cache[it]?.email?.localId !in pinnedIds }.forEach {
+                cache.remove(it)?.let { old -> gone += old.email.localId }
+                store.delete(account.id, it.substringAfter(':'))
+            }
         }
         // Their new-mail notifications are no longer needed.
         Notifier.cancel(context, gone)
@@ -433,6 +445,8 @@ class GmailRepository private constructor(private val context: Context) {
 
         private const val FETCH_PER_SYNC = 400
         private const val REFRESH_NEWEST = 25
+        private const val FAST_PAGE = 100
+        private const val FULL_EVERY_MS = 10 * 60_000L
         private val PALETTE = listOf(0xFFFF3B30, 0xFF0A28F0, 0xFF34C759, 0xFFFFCC00, 0xFFAF52DE, 0xFFFF2D55, 0xFF5AC8FA)
     }
 }

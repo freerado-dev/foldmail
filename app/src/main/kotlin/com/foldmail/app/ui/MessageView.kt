@@ -169,6 +169,10 @@ fun HtmlView(html: String?, plain: String, modifier: Modifier = Modifier, inline
                     setOnTouchListener { v, _ -> v.post { check(v as WebView) }; false }
                 }
                 webViewClient = object : WebViewClient() {
+                    // Show the page as soon as its first content is painted: slow remote images must not keep it blank.
+                    override fun onPageCommitVisible(view: WebView, url: String?) {
+                        if (!inline && view.alpha < 1f) view.postDelayed({ view.animate().alpha(1f).setDuration(140).start() }, 60)
+                    }
                     override fun onPageFinished(view: WebView, url: String?) {
                         if (!inline && view.alpha < 1f) view.postDelayed({ view.animate().alpha(1f).setDuration(140).start() }, 60)
                         onBottom?.invoke(view.contentHeight * view.scale <= view.height + view.scrollY + 24f)
@@ -191,6 +195,8 @@ fun HtmlView(html: String?, plain: String, modifier: Modifier = Modifier, inline
             if (web.tag != page) {
                 web.tag = page
                 web.loadDataWithBaseURL(null, page, "text/html", "utf-8", null)
+                // Safety net: never stay hidden longer than a moment, whatever the page does.
+                if (!inline) web.postDelayed({ if (web.alpha < 1f) web.animate().alpha(1f).setDuration(140).start() }, 900)
             }
         },
     )
