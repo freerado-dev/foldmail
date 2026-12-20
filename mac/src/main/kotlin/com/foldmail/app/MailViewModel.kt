@@ -111,7 +111,7 @@ class MailViewModel(app: Application) : AndroidViewModel(app) {
             var last = System.currentTimeMillis()
             while (true) {
                 delay(15_000)
-                val every = if (AppWindow.visible) 60_000L else settings.syncMinutes.value.coerceAtLeast(1) * 60_000L
+                val every = if (AppWindow.visible) 30_000L else settings.syncMinutes.value.coerceAtLeast(1) * 60_000L
                 if (System.currentTimeMillis() - last >= every) {
                     last = System.currentTimeMillis()
                     repo.refresh()
