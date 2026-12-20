@@ -4,6 +4,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// One version for the Android and Mac apps: version.txt in the repository root.
+val appVersion = rootProject.file("version.txt").readText().trim()
+val appVersionCode = appVersion.split('.').map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
+
 android {
     namespace = "com.foldmail.app"
     compileSdk = 36
@@ -12,8 +16,8 @@ android {
         applicationId = "com.foldmail.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersion
     }
     // Fixed debug key so the SHA-1 registered in Google Cloud stays the same for every CI build.
     signingConfigs {

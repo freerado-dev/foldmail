@@ -194,6 +194,13 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, accounts: 
                     Notifier.preview(context, s)
                 }
             }
+            // Installed version, the same number for the Android and Mac apps.
+            Text(
+                "FoldMail ${try { context.packageManager.getPackageInfo(context.packageName, 0).versionName } catch (_: Exception) { "?" }}",
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
     }
 }
