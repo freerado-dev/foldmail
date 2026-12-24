@@ -18,6 +18,8 @@ android {
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersion
+        // ML Kit brings native libraries; phones only, so the APK does not carry the emulator (x86) copies.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     // Fixed debug key so the SHA-1 registered in Google Cloud stays the same for every CI build.
     signingConfigs {
@@ -71,6 +73,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.coroutines.core)
     implementation(libs.play.services.auth)
+    implementation(libs.mlkit.translate)
+    implementation(libs.mlkit.language.id)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.android.mail)

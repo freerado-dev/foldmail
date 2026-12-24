@@ -27,6 +27,8 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 play-services-auth = { module = "com.google.android.gms:play-services-auth", version = "21.3.0" }
+mlkit-translate = { module = "com.google.mlkit:translate", version = "17.0.3" }
+mlkit-language-id = { module = "com.google.mlkit:language-id", version = "17.0.6" }
 org-json = { module = "org.json:json", version = "20240303" }
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }

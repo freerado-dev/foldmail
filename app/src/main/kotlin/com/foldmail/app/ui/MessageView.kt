@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.union
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.ReplyAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -217,12 +219,32 @@ fun MessageViewPane(
         value = try { resolveHtml(message.localId) } catch (_: Exception) { null }
         loaded = true
     }
+    val context = LocalContext.current
+    val plain = ui.bodies[message.localId].orEmpty()
+    // Translation to Slovak: wanted = the user switched it on, translated = kept so that switching back and forth is instant.
+    var wantTranslation by remember(message.localId) { mutableStateOf(false) }
+    var translated by remember(message.localId) { mutableStateOf<com.foldmail.app.data.TranslatedMail?>(null) }
+    androidx.compose.runtime.LaunchedEffect(message.localId, wantTranslation, loaded) {
+        if (!wantTranslation || !loaded || translated != null) return@LaunchedEffect
+        fun toast(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
+        try {
+            translated = com.foldmail.app.data.MailTranslator.toSlovak(message.subject, html, plain) {
+                toast("Sťahujem jazyk na preklad, len prvýkrát…")
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            toast((e as? com.foldmail.app.data.TranslateException)?.message ?: "Preklad sa nepodaril")
+            wantTranslation = false
+        }
+    }
+    val shown = translated.takeIf { wantTranslation }
     Column(modifier.background(MaterialTheme.colorScheme.background).safeTop()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Späť") }
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 Text(
-                    message.subject.ifBlank { "(bez predmetu)" },
+                    (shown?.subject ?: message.subject).ifBlank { "(bez predmetu)" },
                     style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -241,6 +263,17 @@ fun MessageViewPane(
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
+            IconButton(onClick = { wantTranslation = !wantTranslation }, modifier = Modifier.align(Alignment.Bottom)) {
+                if (wantTranslation && translated == null) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(
+                        Icons.Filled.Translate,
+                        contentDescription = if (shown != null) "Zobraziť originál" else "Preložiť do slovenčiny",
+                        tint = if (shown != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
         val files = ui.attachments[message.localId].orEmpty()
@@ -248,7 +281,7 @@ fun MessageViewPane(
         val panelDp = if (files.isEmpty()) 0 else minOf(230, 24 + 104 * ((files.size + 2) / 3))
         val soft = com.foldmail.designsystem.LocalSoft.current
         Box(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-            if (loaded) HtmlView(html, ui.bodies[message.localId].orEmpty(), Modifier.fillMaxSize(), bottomPadDp = panelDp, onBottom = { atBottom = it })
+            if (loaded) HtmlView(if (shown != null) shown.html else html, shown?.plain ?: plain, Modifier.fillMaxSize(), bottomPadDp = panelDp, onBottom = { atBottom = it })
             if (soft) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                 // Inset ("sunk in") shadow around the body: dark from top-left, light from bottom-right.
                 val d = 16.dp.toPx(); val dark = Color(0x40000000); val none = Color.Transparent
